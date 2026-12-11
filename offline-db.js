@@ -3,165 +3,364 @@
 // ============================================================
 
 const DB_NAME = "IceCreamManagementDB";
-const DB_VERSION = 8;
+
+const DB_VERSION = 12;
+
 
 // ============================================================
 // STORE NAMES
 // ============================================================
 
 const STORES = {
-    CATEGORIES: "categories",
-    SUPPLIERS: "suppliers",
-    PRODUCTS: "products",
-    SALESMEN: "salesmen",
-    INVOICES: "invoices",
-    SYNC_QUEUE: "syncQueue",
-    SYNC_META: "syncMeta"
+
+    CATEGORIES:
+        "categories",
+
+    SUPPLIERS:
+        "suppliers",
+
+    PRODUCTS:
+        "products",
+
+    SALESMEN:
+        "salesmen",
+
+    INVOICES:
+        "invoices",
+
+    EXPENSES:
+        "expenses",
+
+    EXPENSE_PROFILES:
+        "expenseProfiles",
+
+    PAYMENT_TRANSACTIONS:
+        "expensePayments",
+        
+
+    SYNC_QUEUE:
+        "syncQueue",
+
+    SYNC_META:
+        "syncMeta",
+
+    companySettings:
+        "companySettings"
+
 };
+
+
+// ============================================================
+// INDEXEDDB STORE PERMISSION MAP
+// ============================================================
+
+const OFFLINE_STORE_PERMISSIONS = {
+
+    [STORES.CATEGORIES]: "categories:read",
+
+    [STORES.SUPPLIERS]: "suppliers:read",
+
+    [STORES.PRODUCTS]: "products:read",
+
+    [STORES.SALESMEN]: "salesmen:read",
+
+    [STORES.INVOICES]: "invoices:read",
+
+    [STORES.EXPENSES]: "expenses:read",
+
+    [STORES.EXPENSE_PROFILES]: "expenseProfiles:read",
+
+    [STORES.PAYMENT_TRANSACTIONS]: "expensePayments:read"
+
+};
+
+
+// ============================================================
+// CHECK OFFLINE STORE READ ACCESS
+// ============================================================
+
+function hasOfflineStoreReadAccess(storeName) {
+
+    const access = window.FROSTYOPS_ACCESS;
+
+    if (!access) {
+        return false;
+    }
+
+    const user = access.getUser();
+
+    if (!user) {
+        return false;
+    }
+
+    // Admin can access every business-data store.
+    if (user.role === "admin") {
+        return true;
+    }
+
+    const requiredPermission =
+        OFFLINE_STORE_PERMISSIONS[storeName];
+
+    // Unknown or internal stores are not exposed
+    // through ordinary business-data access.
+    if (!requiredPermission) {
+        return false;
+    }
+
+    return access.hasPermission(requiredPermission);
+
+}
+
 
 // ============================================================
 // OPEN DATABASE
 // ============================================================
 
 function openOfflineDB() {
+
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(
-            DB_NAME,
-            DB_VERSION
-        );
 
-        request.onupgradeneeded = function (event) {
+        const request =
+            indexedDB.open(
+                DB_NAME,
+                DB_VERSION
+            );
 
-            const db =
-                event.target.result;
 
-            // Categories
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.CATEGORIES
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.CATEGORIES,
-                    {
-                        keyPath: "id"
-                    }
-                );
-            }
+        request.onupgradeneeded =
+            function (event) {
 
-            // Suppliers
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.SUPPLIERS
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.SUPPLIERS,
-                    {
-                        keyPath: "id"
-                    }
-                );
-            }
+                const db =
+                    event.target.result;
 
-            // Products
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.PRODUCTS
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.PRODUCTS,
-                    {
-                        keyPath: "id"
-                    }
-                );
-            }
 
-            // Salesmen
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.SALESMEN
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.SALESMEN,
-                    {
-                        keyPath: "id"
-                    }
-                );
-            }
+                // ================= CATEGORIES =================
 
-            // Invoices
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.INVOICES
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.INVOICES,
-                    {
-                        keyPath: "id"
-                    }
-                );
-            }
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.CATEGORIES
+                    )
+                ) {
 
-            // Global sync queue
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.SYNC_QUEUE
-                )
-            ) {
-
-                const syncStore =
                     db.createObjectStore(
-                        STORES.SYNC_QUEUE,
+                        STORES.CATEGORIES,
                         {
-                            keyPath: "queueId",
-                            autoIncrement: true
+                            keyPath: "id"
                         }
                     );
 
-                syncStore.createIndex(
-                    "status",
-                    "status",
-                    {
-                        unique: false
-                    }
-                );
-            }
+                }
 
-            // Synchronization metadata
-            if (
-                !db.objectStoreNames.contains(
-                    STORES.SYNC_META
-                )
-            ) {
-                db.createObjectStore(
-                    STORES.SYNC_META,
-                    {
-                        keyPath: "key"
-                    }
-                );
-            }
-        };
 
-        request.onsuccess = function () {
+                // ================= SUPPLIERS =================
 
-            resolve(
-                request.result
-            );
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.SUPPLIERS
+                    )
+                ) {
 
-        };
+                    db.createObjectStore(
+                        STORES.SUPPLIERS,
+                        {
+                            keyPath: "id"
+                        }
+                    );
 
-        request.onerror = function () {
+                }
 
-            reject(
-                request.error
-            );
 
-        };
+                // ================= PRODUCTS =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.PRODUCTS
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.PRODUCTS,
+                        {
+                            keyPath: "id"
+                        }
+                    );
+
+                }
+
+
+                // ================= SALESMEN =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.SALESMEN
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.SALESMEN,
+                        {
+                            keyPath: "id"
+                        }
+                    );
+
+                }
+
+
+                // ================= INVOICES =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.INVOICES
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.INVOICES,
+                        {
+                            keyPath: "id"
+                        }
+                    );
+
+                }
+
+
+                // ================= EXPENSES =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.EXPENSES
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.EXPENSES,
+                        {
+                            keyPath: "id"
+                        }
+                    );
+
+                }
+
+
+                // ================= EXPENSE PROFILES =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.EXPENSE_PROFILES
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.EXPENSE_PROFILES,
+                        {
+                            keyPath: "_id"
+                        }
+                    );
+
+                }
+
+
+                // ================= EXPENSE PAYMENTS =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.PAYMENT_TRANSACTIONS
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.PAYMENT_TRANSACTIONS,
+                        {
+                            keyPath: "id"
+                        }
+                    );
+
+                }
+
+
+                // ================= SYNC QUEUE =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.SYNC_QUEUE
+                    )
+                ) {
+
+                    const syncStore =
+                        db.createObjectStore(
+                            STORES.SYNC_QUEUE,
+                            {
+                                keyPath: "queueId",
+                                autoIncrement: true
+                            }
+                        );
+
+
+                    syncStore.createIndex(
+                        "status",
+                        "status",
+                        {
+                            unique: false
+                        }
+                    );
+
+                }
+
+
+                // ================= SYNC META =================
+
+                if (
+                    !db.objectStoreNames.contains(
+                        STORES.SYNC_META
+                    )
+                ) {
+
+                    db.createObjectStore(
+                        STORES.SYNC_META,
+                        {
+                            keyPath: "key"
+                        }
+                    );
+
+                }
+
+
+                // ============================================================
+// COMPANY SETTINGS STORE
+// ============================================================
+
+if (!db.objectStoreNames.contains(STORES.companySettings)) {
+    db.createObjectStore(STORES.companySettings, {
+        keyPath: "id"
     });
 }
+
+            };
+
+
+        request.onsuccess =
+            function () {
+
+                resolve(
+                    request.result
+                );
+
+            };
+
+
+        request.onerror =
+            function () {
+
+                reject(
+                    request.error
+                );
+
+            };
+
+    });
+
+}
+
 
 // ============================================================
 // SAVE ONE RECORD
@@ -175,6 +374,7 @@ async function saveToOfflineDB(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -184,12 +384,15 @@ async function saveToOfflineDB(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     storeName
                 );
 
+
             store.put(data);
+
 
             transaction.oncomplete =
                 function () {
@@ -197,6 +400,7 @@ async function saveToOfflineDB(
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -209,7 +413,9 @@ async function saveToOfflineDB(
 
         }
     );
+
 }
+
 
 // ============================================================
 // SAVE MANY RECORDS
@@ -224,11 +430,15 @@ async function saveManyToOfflineDB(
         !Array.isArray(records) ||
         records.length === 0
     ) {
+
         return;
+
     }
+
 
     const db =
         await openOfflineDB();
+
 
     return new Promise(
         (resolve, reject) => {
@@ -239,10 +449,12 @@ async function saveManyToOfflineDB(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     storeName
                 );
+
 
             records.forEach(
                 record => {
@@ -252,12 +464,14 @@ async function saveManyToOfflineDB(
                 }
             );
 
+
             transaction.oncomplete =
                 function () {
 
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -270,7 +484,9 @@ async function saveManyToOfflineDB(
 
         }
     );
+
 }
+
 
 // ============================================================
 // GET ALL RECORDS
@@ -283,6 +499,7 @@ async function getAllFromOfflineDB(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -292,13 +509,16 @@ async function getAllFromOfflineDB(
                     "readonly"
                 );
 
+
             const store =
                 transaction.objectStore(
                     storeName
                 );
 
+
             const request =
                 store.getAll();
+
 
             request.onsuccess =
                 function () {
@@ -308,6 +528,7 @@ async function getAllFromOfflineDB(
                     );
 
                 };
+
 
             request.onerror =
                 function () {
@@ -320,7 +541,155 @@ async function getAllFromOfflineDB(
 
         }
     );
+
 }
+
+// ============================================================
+// COMPANY SETTINGS - OFFLINE STORAGE
+// ============================================================
+
+async function saveCompanySettingsToOfflineDB(settings) {
+
+    if (!settings || typeof settings !== "object") {
+        throw new Error("Invalid company settings.");
+    }
+
+    const record = {
+        id: "default",
+        ...settings,
+        cachedAt: new Date().toISOString()
+    };
+
+    await saveToOfflineDB(
+        STORES.companySettings,
+        record
+    );
+
+    return record;
+}
+
+
+// ============================================================
+// GET COMPANY SETTINGS FROM OFFLINE DB
+// ============================================================
+
+// ============================================================
+// GET COMPANY SETTINGS FROM OFFLINE DB
+// ============================================================
+
+async function getCompanySettingsFromOfflineDB() {
+
+    const settings = await getAllFromOfflineDB(
+        STORES.companySettings
+    );
+
+    return settings.find(
+        item => item.id === "default"
+    ) || null;
+}
+
+// ============================================================
+// SYNC COMPANY SETTINGS FROM BACKEND
+// ============================================================
+
+async function syncCompanySettingsToOfflineDB() {
+
+    const API =
+        window.APP_CONFIG?.API ||
+        "https://ice-cream-management.vercel.app";
+
+    try {
+
+        const response = await fetch(
+            `${API}/company-settings`,
+            {
+                method: "GET",
+                credentials: "include"
+            }
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                `Company settings request failed: ${response.status}`
+            );
+
+        }
+
+        const data = await response.json();
+
+        if (
+            !data.success ||
+            !data.settings
+        ) {
+            throw new Error(
+                "Invalid company settings response."
+            );
+        }
+
+        await saveCompanySettingsToOfflineDB(
+            data.settings
+        );
+
+        console.log(
+            "Company settings synchronized successfully."
+        );
+
+        return data.settings;
+
+    } catch (error) {
+
+        console.error(
+            "Company Settings Sync Error:",
+            error
+        );
+
+        throw error;
+
+    }
+}
+
+
+
+// ============================================================
+// GET COMPANY SETTINGS FOR BILL PRINTING
+// ONLINE AND OFFLINE
+// ============================================================
+
+async function getCompanySettingsForPrinting() {
+
+    // First, use the locally cached settings.
+    let settings =
+        await getCompanySettingsFromOfflineDB();
+
+    // If no cache exists, try retrieving settings online.
+    if (
+        !settings &&
+        navigator.onLine
+    ) {
+
+        settings =
+            await syncCompanySettingsToOfflineDB();
+
+    }
+
+    // Do not silently print with incomplete company information.
+    if (
+        !settings ||
+        !settings.company ||
+        !settings.billTemplates
+    ) {
+
+        throw new Error(
+            "Company and bill settings are unavailable. Please connect to the internet and synchronize settings before printing."
+        );
+
+    }
+
+    return settings;
+}
+
+
 
 // ============================================================
 // DELETE ONE RECORD
@@ -334,6 +703,7 @@ async function deleteFromOfflineDB(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -343,12 +713,15 @@ async function deleteFromOfflineDB(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     storeName
                 );
 
+
             store.delete(id);
+
 
             transaction.oncomplete =
                 function () {
@@ -356,6 +729,7 @@ async function deleteFromOfflineDB(
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -368,7 +742,9 @@ async function deleteFromOfflineDB(
 
         }
     );
+
 }
+
 
 // ============================================================
 // CLEAR STORE
@@ -381,6 +757,7 @@ async function clearOfflineStore(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -390,12 +767,15 @@ async function clearOfflineStore(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     storeName
                 );
 
+
             store.clear();
+
 
             transaction.oncomplete =
                 function () {
@@ -403,6 +783,7 @@ async function clearOfflineStore(
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -415,69 +796,99 @@ async function clearOfflineStore(
 
         }
     );
+
 }
+
+
+// ============================================================
+// CURRENT OFFLINE USER
+// ============================================================
+
+function getOfflineUserContext() {
+
+    try {
+
+        const user = JSON.parse(
+            localStorage.getItem("user") || "null"
+        );
+
+        if (
+            !user ||
+            !user._id ||
+            !["admin", "employee"].includes(user.role)
+        ) {
+            return null;
+        }
+
+        return {
+            userId: String(user._id),
+            role: user.role
+        };
+
+    }
+    catch (error) {
+
+        return null;
+
+    }
+
+}
+
 
 // ============================================================
 // SYNC QUEUE
 // ============================================================
 
-async function addToSyncQueue(
-    operation
-) {
+async function addToSyncQueue(operation) {
 
-    const db =
-        await openOfflineDB();
+    const user = getOfflineUserContext();
+
+    if (!user) {
+        throw new Error(
+            "A valid logged-in user is required to queue offline operations."
+        );
+    }
+
+    const db = await openOfflineDB();
 
     const queueItem = {
 
         ...operation,
 
-        status:
-            "pending",
+        // Identify the account that created this operation.
+        createdByUserId: user.userId,
 
-        createdAt:
-            new Date().toISOString()
+        status: "pending",
+
+        createdAt: new Date().toISOString()
 
     };
 
-    return new Promise(
-        (resolve, reject) => {
+    return new Promise((resolve, reject) => {
 
-            const transaction =
-                db.transaction(
-                    STORES.SYNC_QUEUE,
-                    "readwrite"
-                );
+        const transaction = db.transaction(
+            STORES.SYNC_QUEUE,
+            "readwrite"
+        );
 
-            const store =
-                transaction.objectStore(
-                    STORES.SYNC_QUEUE
-                );
+        const store = transaction.objectStore(
+            STORES.SYNC_QUEUE
+        );
 
-            const request =
-                store.add(queueItem);
+        const request = store.add(queueItem);
 
-            request.onsuccess =
-                function () {
+        request.onsuccess = function () {
+            resolve(request.result);
+        };
 
-                    resolve(
-                        request.result
-                    );
+        request.onerror = function () {
+            reject(request.error);
+        };
 
-                };
+    });
 
-            request.onerror =
-                function () {
-
-                    reject(
-                        request.error
-                    );
-
-                };
-
-        }
-    );
 }
+
 
 // ============================================================
 // GET PENDING SYNC QUEUE
@@ -485,50 +896,65 @@ async function addToSyncQueue(
 
 async function getPendingSyncQueue() {
 
-    const db =
-        await openOfflineDB();
+    const user = getOfflineUserContext();
 
-    return new Promise(
-        (resolve, reject) => {
+    if (!user) {
+        return [];
+    }
 
-            const transaction =
-                db.transaction(
-                    STORES.SYNC_QUEUE,
-                    "readonly"
-                );
+    const db = await openOfflineDB();
 
-            const store =
-                transaction.objectStore(
-                    STORES.SYNC_QUEUE
-                );
+    return new Promise((resolve, reject) => {
 
-            const index =
-                store.index("status");
+        const transaction = db.transaction(
+            STORES.SYNC_QUEUE,
+            "readonly"
+        );
 
-            const request =
-                index.getAll("pending");
+        const store = transaction.objectStore(
+            STORES.SYNC_QUEUE
+        );
 
-            request.onsuccess =
-                function () {
+        const index = store.index("status");
 
-                    resolve(
-                        request.result || []
+        const request = index.getAll("pending");
+
+        request.onsuccess = function () {
+
+            const pendingItems =
+                request.result || [];
+
+            const userItems = pendingItems.filter(item => {
+
+                // New operations belong to their creating account.
+                if (item.createdByUserId) {
+
+                    return (
+                        String(item.createdByUserId) ===
+                        user.userId
                     );
 
-                };
+                }
 
-            request.onerror =
-                function () {
+                // Preserve legacy operations created before
+                // account ownership was introduced.
+                // Previously, only the admin account existed.
+                return user.role === "admin";
 
-                    reject(
-                        request.error
-                    );
+            });
 
-                };
+            resolve(userItems);
 
-        }
-    );
+        };
+
+        request.onerror = function () {
+            reject(request.error);
+        };
+
+    });
+
 }
+
 
 // ============================================================
 // REMOVE FROM SYNC QUEUE
@@ -541,6 +967,7 @@ async function removeFromSyncQueue(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -550,12 +977,17 @@ async function removeFromSyncQueue(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     STORES.SYNC_QUEUE
                 );
 
-            store.delete(queueId);
+
+            store.delete(
+                queueId
+            );
+
 
             transaction.oncomplete =
                 function () {
@@ -563,6 +995,7 @@ async function removeFromSyncQueue(
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -575,7 +1008,9 @@ async function removeFromSyncQueue(
 
         }
     );
+
 }
+
 
 // ============================================================
 // UPDATE SYNC QUEUE ITEM
@@ -589,6 +1024,7 @@ async function updateSyncQueueItem(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -598,13 +1034,18 @@ async function updateSyncQueueItem(
                     "readwrite"
                 );
 
+
             const store =
                 transaction.objectStore(
                     STORES.SYNC_QUEUE
                 );
 
+
             const request =
-                store.get(queueId);
+                store.get(
+                    queueId
+                );
+
 
             request.onsuccess =
                 function () {
@@ -612,21 +1053,28 @@ async function updateSyncQueueItem(
                     const item =
                         request.result;
 
+
                     if (!item) {
 
                         resolve();
 
                         return;
+
                     }
+
 
                     Object.assign(
                         item,
                         changes
                     );
 
-                    store.put(item);
+
+                    store.put(
+                        item
+                    );
 
                 };
+
 
             request.onerror =
                 function () {
@@ -637,12 +1085,14 @@ async function updateSyncQueueItem(
 
                 };
 
+
             transaction.oncomplete =
                 function () {
 
                     resolve();
 
                 };
+
 
             transaction.onerror =
                 function () {
@@ -655,7 +1105,9 @@ async function updateSyncQueueItem(
 
         }
     );
+
 }
+
 
 // ============================================================
 // GET ONE SYNC QUEUE ITEM
@@ -668,6 +1120,7 @@ async function getSyncQueueItem(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -677,22 +1130,29 @@ async function getSyncQueueItem(
                     "readonly"
                 );
 
+
             const store =
                 transaction.objectStore(
                     STORES.SYNC_QUEUE
                 );
 
+
             const request =
-                store.get(queueId);
+                store.get(
+                    queueId
+                );
+
 
             request.onsuccess =
                 function () {
 
                     resolve(
-                        request.result || null
+                        request.result ||
+                        null
                     );
 
                 };
+
 
             request.onerror =
                 function () {
@@ -705,7 +1165,9 @@ async function getSyncQueueItem(
 
         }
     );
+
 }
+
 
 // ============================================================
 // SYNC METADATA
@@ -718,6 +1180,7 @@ async function getSyncMeta(
     const db =
         await openOfflineDB();
 
+
     return new Promise(
         (resolve, reject) => {
 
@@ -727,22 +1190,29 @@ async function getSyncMeta(
                     "readonly"
                 );
 
+
             const store =
                 transaction.objectStore(
                     STORES.SYNC_META
                 );
 
+
             const request =
-                store.get(key);
+                store.get(
+                    key
+                );
+
 
             request.onsuccess =
                 function () {
 
                     resolve(
-                        request.result || null
+                        request.result ||
+                        null
                     );
 
                 };
+
 
             request.onerror =
                 function () {
@@ -755,7 +1225,9 @@ async function getSyncMeta(
 
         }
     );
+
 }
+
 
 // ============================================================
 // SAVE SYNC METADATA
@@ -773,7 +1245,9 @@ async function saveSyncMeta(
             value
         }
     );
+
 }
+
 
 // ============================================================
 // INITIAL DATABASE SYNCHRONIZATION
@@ -781,14 +1255,18 @@ async function saveSyncMeta(
 
 async function initialDatabaseSync() {
 
-    if (!navigator.onLine) {
+    if (
+        !navigator.onLine
+    ) {
 
         console.log(
             "Offline. Initial database synchronization skipped."
         );
 
         return false;
+
     }
+
 
     try {
 
@@ -797,87 +1275,126 @@ async function initialDatabaseSync() {
                 "initialDatabaseSyncCompleted"
             );
 
-        if (
-            initialSync &&
-            initialSync.value === true
-        ) {
 
-            console.log(
-                "Initial database synchronization already completed."
-            );
+       if (
+    initialSync &&
+    initialSync.value === true
+) {
 
-            return true;
-        }
+    console.log(
+        "Initial database synchronization already completed."
+    );
+
+    // Always refresh company settings independently.
+    try {
+
+        await syncCompanySettingsToOfflineDB();
+
+    } catch (settingsError) {
+
+        console.error(
+            "Company settings synchronization failed:",
+            settingsError
+        );
+
+    }
+
+    return true;
+
+}
+
 
         console.log(
             "Starting initial database synchronization..."
         );
 
+
         const [
+
             categoriesResponse,
+
             suppliersResponse,
+
             productsResponse,
+
             salesmenResponse,
+
             invoicesResponse
+
         ] = await Promise.all([
 
             fetch(
                 `${window.APP_CONFIG.API}/categories`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             ),
 
             fetch(
                 `${window.APP_CONFIG.API}/suppliers`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             ),
 
             fetch(
                 `${window.APP_CONFIG.API}/products`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             ),
 
-            // IMPORTANT:
-            // Salesmen endpoint is /allSalesmen
             fetch(
                 `${window.APP_CONFIG.API}/allSalesmen`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             ),
 
             fetch(
                 `${window.APP_CONFIG.API}/invoices`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             )
 
         ]);
 
+
         const responses = [
 
             categoriesResponse,
+
             suppliersResponse,
+
             productsResponse,
+
             salesmenResponse,
+
             invoicesResponse
 
         ];
 
-        // =====================================================
-        // JWT EXPIRED
-        // =====================================================
 
         if (
             responses.some(
@@ -890,11 +1407,9 @@ async function initialDatabaseSync() {
                 "login.html";
 
             return false;
+
         }
 
-        // =====================================================
-        // CHECK REQUESTS
-        // =====================================================
 
         if (
             responses.some(
@@ -906,18 +1421,22 @@ async function initialDatabaseSync() {
             throw new Error(
                 "One or more initial synchronization requests failed."
             );
+
         }
 
-        // =====================================================
-        // READ RESPONSES
-        // =====================================================
 
         const [
+
             categoriesData,
+
             suppliersData,
+
             productsData,
+
             salesmenData,
+
             invoicesData
+
         ] = await Promise.all([
 
             categoriesResponse.json(),
@@ -932,37 +1451,27 @@ async function initialDatabaseSync() {
 
         ]);
 
-        // =====================================================
-        // VALIDATE CATEGORIES
-        // =====================================================
-if (
+
+       if (
     !Array.isArray(
         categoriesData.data
     )
 ) {
-
     throw new Error(
         "Invalid categories response."
     );
 }
-        // =====================================================
-        // VALIDATE SUPPLIERS
-        // =====================================================
 
-   if (
+
+      if (
     !Array.isArray(
         suppliersData
     )
 ) {
-
     throw new Error(
         "Invalid suppliers response."
     );
 }
-
-        // =====================================================
-        // VALIDATE PRODUCTS
-        // =====================================================
 
         if (
             !Array.isArray(
@@ -973,18 +1482,9 @@ if (
             throw new Error(
                 "Invalid products response."
             );
+
         }
 
-        // =====================================================
-        // VALIDATE SALESMEN
-        //
-        // /allSalesmen returns:
-        //
-        // {
-        //     data: [...]
-        // }
-        //
-        // =====================================================
 
         if (
             !Array.isArray(
@@ -995,11 +1495,9 @@ if (
             throw new Error(
                 "Invalid salesmen response."
             );
+
         }
 
-        // =====================================================
-        // VALIDATE INVOICES
-        // =====================================================
 
         if (
             !Array.isArray(
@@ -1010,29 +1508,27 @@ if (
             throw new Error(
                 "Invalid invoices response."
             );
+
         }
 
-        // =====================================================
-        // SAVE EVERYTHING TO INDEXEDDB
-        // =====================================================
 
         await Promise.all([
 
-        saveManyToOfflineDB(
-    STORES.CATEGORIES,
-    categoriesData.data
-),
-         saveManyToOfflineDB(
-    STORES.SUPPLIERS,
-    suppliersData
-),
+            saveManyToOfflineDB(
+                STORES.CATEGORIES,
+               categoriesData.data
+            ),
+
+            saveManyToOfflineDB(
+                STORES.SUPPLIERS,
+                suppliersData
+            ),
+
             saveManyToOfflineDB(
                 STORES.PRODUCTS,
                 productsData.products
             ),
 
-            // IMPORTANT:
-            // Salesmen array is data.data
             saveManyToOfflineDB(
                 STORES.SALESMEN,
                 salesmenData.data
@@ -1045,17 +1541,14 @@ if (
 
         ]);
 
-        // =====================================================
-        // LOG SYNC RESULT
-        // =====================================================
 
         console.log(
             "Initial database synchronization completed:",
             {
-               categories:
+              categories:
     categoriesData.data.length,
 
-          suppliers:
+suppliers:
     suppliersData.length,
 
                 products:
@@ -1069,27 +1562,45 @@ if (
             }
         );
 
-        // =====================================================
-        // MARK INITIAL SYNC AS COMPLETED
-        // =====================================================
 
         await saveSyncMeta(
             "initialDatabaseSyncCompleted",
             true
         );
 
-        // =====================================================
-        // SAVE INVOICE SYNC CHECKPOINT
-        // =====================================================
 
-        await saveSyncMeta(
-            "invoicesLastSyncAt",
-            new Date().toISOString()
-        );
+       await saveSyncMeta(
+    "invoicesLastSyncAt",
+    new Date().toISOString()
+);
 
-        return true;
 
-    } catch (error) {
+// ============================================================
+// COMPANY SETTINGS SYNCHRONIZATION
+// ============================================================
+
+try {
+
+    await syncCompanySettingsToOfflineDB();
+
+} catch (settingsError) {
+
+    console.error(
+        "Company settings synchronization failed:",
+        settingsError
+    );
+
+}
+
+
+// ============================================================
+// INITIAL SYNC COMPLETED
+// ============================================================
+
+return true;
+
+    }
+    catch (error) {
 
         console.error(
             "Initial database synchronization failed:",
@@ -1097,53 +1608,66 @@ if (
         );
 
         return false;
+
     }
+
 }
+
 
 // ============================================================
 // INVOICE SYNCHRONIZATION
 // ============================================================
 
 async function syncInvoicesToOfflineDB() {
+    
 
-    if (!navigator.onLine) {
+        // ----------------------------------------
+    // CHECK INVOICE READ PERMISSION
+    // ----------------------------------------
+
+    if (
+        !hasOfflineStoreReadAccess(
+            STORES.INVOICES
+        )
+    ) {
+
+        console.log(
+            "Invoice synchronization skipped: invoices:read permission not granted."
+        );
+
+        return null;
+
+    }
+
+
+    if (
+        !navigator.onLine
+    ) {
 
         console.log(
             "Offline. Invoice sync skipped."
         );
 
         return null;
+
     }
 
-    try {
 
-        // ----------------------------------------------------
-        // Check previous invoice synchronization checkpoint
-        // ----------------------------------------------------
+    try {
 
         const syncMeta =
             await getSyncMeta(
                 "invoicesLastSyncAt"
             );
 
+
         const syncStartedAt =
             new Date().toISOString();
+
 
         let endpoint =
             "/invoices";
 
-        // ----------------------------------------------------
-        // FIRST SYNC
-        //
-        // Download everything.
-        // ----------------------------------------------------
-
-        // ----------------------------------------------------
-        // LATER SYNC
-        //
-        // Download invoices created since the previous
-        // successful synchronization.
-        // ----------------------------------------------------
 
         if (
             syncMeta &&
@@ -1154,25 +1678,28 @@ async function syncInvoicesToOfflineDB() {
                 `/invoices?since=${encodeURIComponent(
                     syncMeta.value
                 )}`;
+
         }
+
 
         console.log(
             "Invoice synchronization endpoint:",
             endpoint
         );
 
+
         const response =
             await fetch(
                 `${window.APP_CONFIG.API}${endpoint}`,
                 {
-                    method: "GET",
-                    credentials: "include"
+                    method:
+                        "GET",
+
+                    credentials:
+                        "include"
                 }
             );
 
-        // ----------------------------------------------------
-        // Authentication expired
-        // ----------------------------------------------------
 
         if (
             response.status === 401
@@ -1182,7 +1709,9 @@ async function syncInvoicesToOfflineDB() {
                 "login.html";
 
             return null;
+
         }
+
 
         if (
             !response.ok
@@ -1191,10 +1720,13 @@ async function syncInvoicesToOfflineDB() {
             throw new Error(
                 `Invoice sync failed: ${response.status}`
             );
+
         }
+
 
         const data =
             await response.json();
+
 
         if (
             !Array.isArray(
@@ -1205,11 +1737,9 @@ async function syncInvoicesToOfflineDB() {
             throw new Error(
                 "Invalid invoice response."
             );
+
         }
 
-        // ----------------------------------------------------
-        // Upsert invoices into IndexedDB
-        // ----------------------------------------------------
 
         if (
             data.invoices.length > 0
@@ -1219,37 +1749,39 @@ async function syncInvoicesToOfflineDB() {
                 STORES.INVOICES,
                 data.invoices
             );
+
         }
 
-        // ----------------------------------------------------
-        // Save START time of synchronization
-        // ----------------------------------------------------
 
         await saveSyncMeta(
             "invoicesLastSyncAt",
             syncStartedAt
         );
 
+
         console.log(
             "Invoices synchronized:",
             data.invoices.length
         );
 
+
         return data.invoices;
 
-    } catch (error) {
+    }
+    catch (error) {
 
         console.error(
             "Invoice synchronization error:",
             error
         );
 
-        // IMPORTANT:
-        // Do NOT update invoicesLastSyncAt when sync fails.
 
         return null;
+
     }
+
 }
+
 
 // ============================================================
 // GLOBAL SYNC QUEUE PROCESSING
@@ -1257,16 +1789,21 @@ async function syncInvoicesToOfflineDB() {
 
 let isSyncing = false;
 
+
 async function processSyncQueue() {
 
-    if (!navigator.onLine) {
+    if (
+        !navigator.onLine
+    ) {
 
         console.log(
             "Offline. Sync queue processing skipped."
         );
 
         return;
+
     }
+
 
     if (isSyncing) {
 
@@ -1275,14 +1812,18 @@ async function processSyncQueue() {
         );
 
         return;
+
     }
 
+
     isSyncing = true;
+
 
     try {
 
         const queueItems =
             await getPendingSyncQueue();
+
 
         if (
             queueItems.length === 0
@@ -1293,11 +1834,14 @@ async function processSyncQueue() {
             );
 
             return;
+
         }
+
 
         console.log(
             `Processing ${queueItems.length} queued operation(s)...`
         );
+
 
         for (
             const operation
@@ -1313,7 +1857,9 @@ async function processSyncQueue() {
                 );
 
                 break;
+
             }
+
 
             try {
 
@@ -1327,8 +1873,9 @@ async function processSyncQueue() {
 
                 };
 
+
                 // ------------------------------------------------
-                // Only attach JSON body when a real body exists.
+                // BODY
                 // ------------------------------------------------
 
                 if (
@@ -1343,11 +1890,14 @@ async function processSyncQueue() {
 
                     };
 
+
                     requestOptions.body =
                         JSON.stringify(
                             operation.body
                         );
+
                 }
+
 
                 const response =
                     await fetch(
@@ -1355,8 +1905,9 @@ async function processSyncQueue() {
                         requestOptions
                     );
 
+
                 // ------------------------------------------------
-                // Authentication expired
+                // AUTHENTICATION
                 // ------------------------------------------------
 
                 if (
@@ -1367,23 +1918,29 @@ async function processSyncQueue() {
                         "Authentication expired during sync."
                     );
 
+
                     window.location.href =
                         "login.html";
 
+
                     break;
+
                 }
 
+
                 // ------------------------------------------------
-                // Read response
+                // RESPONSE
                 // ------------------------------------------------
 
                 let responseData =
                     null;
 
+
                 const contentType =
                     response.headers.get(
                         "content-type"
                     ) || "";
+
 
                 if (
                     contentType.includes(
@@ -1394,15 +1951,17 @@ async function processSyncQueue() {
                     responseData =
                         await response.json();
 
-                } else {
+                }
+                else {
 
                     responseData =
                         await response.text();
 
                 }
 
+
                 // ------------------------------------------------
-                // Request failed
+                // FAILED REQUEST
                 // ------------------------------------------------
 
                 if (
@@ -1416,8 +1975,105 @@ async function processSyncQueue() {
                         responseData
                     );
 
-                    // DELETE + 404 means the record is already
-                    // gone from backend.
+                    // =================================================
+// PERMISSION DENIED
+// Keep operation for review; do not retry automatically.
+// =================================================
+
+if (response.status === 403) {
+
+    await updateSyncQueueItem(
+        operation.queueId,
+        {
+            status: "needs_review",
+
+            lastError:
+                typeof responseData === "object"
+                    ? responseData?.message || "Permission denied."
+                    : "Permission denied.",
+
+            lastAttemptAt:
+                new Date().toISOString()
+        }
+    );
+
+    console.warn(
+        "Queued operation requires permission review:",
+        operation.endpoint
+    );
+
+    continue;
+
+}
+
+
+                    // =================================================
+                    // EXPENSE PAYMENT FAILURE
+                    //
+                    // Example:
+                    // A payment was created offline for 10,000.
+                    // While offline someone else may have paid the
+                    // vendor, reducing the actual outstanding amount.
+                    //
+                    // Backend rejects the queued payment.
+                    // Remove the invalid local payment so the local
+                    // ledger does not display a payment that never
+                    // actually happened on the backend.
+                    // =================================================
+
+                    if (
+                        operation.resource ===
+                            "expensePayment" &&
+                        [
+                            400,
+                            404,
+                            409
+                        ].includes(
+                            response.status
+                        )
+                    ) {
+
+                        await removeFromSyncQueue(
+                            operation.queueId
+                        );
+
+
+                        if (
+                            operation.method ===
+                                "POST" &&
+                            operation.recordId
+                        ) {
+
+                            await deleteFromOfflineDB(
+                                STORES.PAYMENT_TRANSACTIONS,
+                                operation.recordId
+                            );
+
+                        }
+                        else if (
+                            operation.previousRecord
+                        ) {
+
+                            await saveToOfflineDB(
+                                STORES.PAYMENT_TRANSACTIONS,
+                                operation.previousRecord
+                            );
+
+                        }
+
+
+                        continue;
+
+                    }
+
+
+                    // =================================================
+                    // DELETE + 404
+                    //
+                    // Backend already removed the record.
+                    // The queue item is therefore stale.
+                    // =================================================
+
                     if (
                         operation.method ===
                             "DELETE" &&
@@ -1427,23 +2083,25 @@ async function processSyncQueue() {
                         await removeFromSyncQueue(
                             operation.queueId
                         );
+
                     }
 
-                    // Keep all other failed operations pending.
+
+                    // Keep other failures pending.
                     continue;
+
                 }
 
-                // ------------------------------------------------
-                // Successful invoice creation
-                // ------------------------------------------------
+
+                // =====================================================
+                // SUCCESSFUL INVOICE CREATION
+                // =====================================================
 
                 if (
                     operation.method ===
                         "POST" &&
-
                     operation.endpoint ===
                         "/invoices" &&
-
                     operation.body
                 ) {
 
@@ -1452,26 +2110,26 @@ async function processSyncQueue() {
                         operation.body
                     );
 
+
                     console.log(
                         "Queued invoice cached locally:",
                         operation.body.id
                     );
+
                 }
 
-                // ------------------------------------------------
-                // Successful latest-invoice update
-                // ------------------------------------------------
+
+                // =====================================================
+                // SUCCESSFUL LATEST-INVOICE UPDATE
+                // =====================================================
 
                 if (
                     operation.method ===
                         "PUT" &&
-
                     operation.endpoint.includes(
                         "/update-last"
                     ) &&
-
                     responseData &&
-
                     responseData.invoice
                 ) {
 
@@ -1480,51 +2138,86 @@ async function processSyncQueue() {
                         responseData.invoice
                     );
 
+
                     console.log(
                         "Updated invoice cached locally:",
                         responseData.invoice.id
                     );
+
                 }
 
-                // ------------------------------------------------
-                // Successful operation
-                // ------------------------------------------------
+
+                // =====================================================
+                // SUCCESSFUL EXPENSE PAYMENT
+                // =====================================================
+
+                if (
+                    operation.resource ===
+                        "expensePayment" &&
+                    (
+                        operation.method ===
+                            "POST" ||
+                        operation.method ===
+                            "PUT"
+                    ) &&
+                    responseData &&
+                    responseData.payment
+                ) {
+
+                    await saveToOfflineDB(
+                        STORES.PAYMENT_TRANSACTIONS,
+                        responseData.payment
+                    );
+
+                }
+
+
+                // =====================================================
+                // SUCCESSFUL OPERATION
+                // =====================================================
 
                 await removeFromSyncQueue(
                     operation.queueId
                 );
+
 
                 console.log(
                     "Queued operation synchronized:",
                     operation.endpoint
                 );
 
-            } catch (
-                operationError
-            ) {
+            }
+            catch (operationError) {
 
-                // Network/server error.
-                // Keep operation pending.
+                // Network/server failure.
+                // Keep the queue item pending.
 
                 console.error(
                     "Sync operation error:",
                     operationError
                 );
+
             }
+
         }
 
-    } catch (error) {
+    }
+    catch (error) {
 
         console.error(
             "Sync queue processing error:",
             error
         );
 
-    } finally {
+    }
+    finally {
 
         isSyncing = false;
+
     }
+
 }
+
 
 // ============================================================
 // ONLINE EVENT
@@ -1538,10 +2231,14 @@ window.addEventListener(
             "Internet restored. Starting synchronization..."
         );
 
-        // First send pending offline operations.
+
+        // First synchronize queued changes.
+
         await processSyncQueue();
 
-        // Then synchronize invoices.
+
+        // Then refresh invoices.
+
         await syncInvoicesToOfflineDB();
 
     }

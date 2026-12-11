@@ -243,6 +243,26 @@ document.addEventListener(
 
 async function initializeSupplierDetails() {
 
+        const requiredPermissions = [
+        "suppliers:read",
+        "invoices:read",
+        "products:read"
+    ];
+
+    if (
+        !FROSTYOPS_ACCESS.hasAllPermissions(
+            requiredPermissions
+        )
+    ) {
+
+        FROSTYOPS_ACCESS.showAccessDenied(
+            "You do not have permission to view supplier details, purchase history and supplier products. Please contact your administrator."
+        );
+
+        return;
+
+    }
+
     try {
 
         /*
@@ -372,7 +392,6 @@ async function loadSupplier() {
 
             supplier =
                 cachedSupplier;
-
 
             renderSupplierInformation();
 
@@ -516,11 +535,14 @@ async function loadSupplierDetails() {
         [...supplierProducts];
 
 
-    renderSummary();
+    filterSupplierInvoices(
+        document.getElementById(
+            "supplierInvoiceSearch"
+        )?.value || ""
+    );
+
 
     renderProducts();
-
-    updateStats();
 
 }
 
@@ -1208,101 +1230,6 @@ function setupSearch() {
 
 function createInvoiceSearch() {
 
-    if (!summaryTableBody) {
-        return;
-    }
-
-
-    const table =
-        summaryTableBody.closest(
-            "table"
-        );
-
-
-    if (!table) {
-        return;
-    }
-
-
-    if (
-        document.getElementById(
-            "supplierInvoiceSearch"
-        )
-    ) {
-
-        return;
-
-    }
-
-
-    const wrapper =
-        document.createElement(
-            "div"
-        );
-
-
-    wrapper.id =
-        "supplierInvoiceSearchWrapper";
-
-
-    wrapper.style.cssText = `
-        display:flex;
-        gap:10px;
-        align-items:center;
-        margin:12px 0;
-        flex-wrap:wrap;
-    `;
-
-
-    wrapper.innerHTML = `
-
-        <div style="
-            position:relative;
-            flex:1;
-            min-width:220px;
-        ">
-
-            <input
-                type="text"
-                id="supplierInvoiceSearch"
-                placeholder="Search invoice ID or date..."
-                autocomplete="off"
-                style="
-                    width:100%;
-                    padding:10px 14px;
-                    border:1px solid #d5d9df;
-                    border-radius:8px;
-                    outline:none;
-                    font-size:14px;
-                "
-            >
-
-        </div>
-
-
-        <button
-            type="button"
-            id="clearSupplierInvoiceSearch"
-            style="
-                padding:10px 15px;
-                border:1px solid #d5d9df;
-                background:#fff;
-                border-radius:8px;
-                cursor:pointer;
-            "
-        >
-            Clear
-        </button>
-
-    `;
-
-
-    table.parentElement.insertBefore(
-        wrapper,
-        table
-    );
-
-
     const searchInput =
         document.getElementById(
             "supplierInvoiceSearch"
@@ -1315,7 +1242,12 @@ function createInvoiceSearch() {
         );
 
 
-    searchInput?.addEventListener(
+    if (!searchInput) {
+        return;
+    }
+
+
+    searchInput.addEventListener(
         "input",
         () => {
 
@@ -1344,6 +1276,83 @@ function createInvoiceSearch() {
     );
 
 }
+
+
+document
+    .getElementById(
+        "supplierDateFilter"
+    )
+    ?.addEventListener(
+        "change",
+        () => {
+
+            const customRange =
+                document.getElementById(
+                    "supplierCustomDateRange"
+                );
+
+
+            const isCustom =
+                document.getElementById(
+                    "supplierDateFilter"
+                )?.value ===
+                "custom";
+
+
+            if (customRange) {
+
+                customRange.style.display =
+                    isCustom
+                        ? "flex"
+                        : "none";
+
+            }
+
+
+            filterSupplierInvoices(
+                document.getElementById(
+                    "supplierInvoiceSearch"
+                )?.value || ""
+            );
+
+        }
+    );
+
+
+document
+    .getElementById(
+        "supplierStartDate"
+    )
+    ?.addEventListener(
+        "change",
+        () => {
+
+            filterSupplierInvoices(
+                document.getElementById(
+                    "supplierInvoiceSearch"
+                )?.value || ""
+            );
+
+        }
+    );
+
+
+document
+    .getElementById(
+        "supplierEndDate"
+    )
+    ?.addEventListener(
+        "change",
+        () => {
+
+            filterSupplierInvoices(
+                document.getElementById(
+                    "supplierInvoiceSearch"
+                )?.value || ""
+            );
+
+        }
+    );
 
 
 // ============================================================
@@ -1491,6 +1500,273 @@ function createProductSearch() {
 
 
 // ============================================================
+// SUPPLIER SUMMARY DATE FILTER
+// ============================================================
+
+function getSupplierStartOfWeek(date) {
+
+    const result =
+        new Date(date);
+
+
+    const day =
+        result.getDay();
+
+
+    const diff =
+        day === 0
+            ? -6
+            : 1 - day;
+
+
+    result.setHours(
+        0,
+        0,
+        0,
+        0
+    );
+
+
+    result.setDate(
+        result.getDate() + diff
+    );
+
+
+    return result;
+
+}
+
+
+function getSupplierStartOfMonth(date) {
+
+    const result =
+        new Date(date);
+
+
+    result.setDate(1);
+
+
+    result.setHours(
+        0,
+        0,
+        0,
+        0
+    );
+
+
+    return result;
+
+}
+
+
+function getSupplierDateRange() {
+
+    const filterValue =
+        document.getElementById(
+            "supplierDateFilter"
+        )?.value ||
+        "today";
+
+
+    const now =
+        new Date();
+
+
+    now.setHours(
+        23,
+        59,
+        59,
+        999
+    );
+
+
+    if (
+        filterValue ===
+        "today"
+    ) {
+
+        const start =
+            new Date();
+
+
+        start.setHours(
+            0,
+            0,
+            0,
+            0
+        );
+
+
+        return {
+            start,
+            end: now
+        };
+
+    }
+
+
+    if (
+        filterValue ===
+        "week"
+    ) {
+
+        return {
+
+            start:
+                getSupplierStartOfWeek(
+                    new Date()
+                ),
+
+            end:
+                now
+
+        };
+
+    }
+
+
+    if (
+        filterValue ===
+        "month"
+    ) {
+
+        return {
+
+            start:
+                getSupplierStartOfMonth(
+                    new Date()
+                ),
+
+            end:
+                now
+
+        };
+
+    }
+
+
+    if (
+        filterValue ===
+        "custom"
+    ) {
+
+        const startValue =
+            document.getElementById(
+                "supplierStartDate"
+            )?.value ||
+            "";
+
+
+        const endValue =
+            document.getElementById(
+                "supplierEndDate"
+            )?.value ||
+            "";
+
+
+        let start =
+            null;
+
+
+        let end =
+            null;
+
+
+        if (startValue) {
+
+            start =
+                new Date(
+                    `${startValue}T00:00:00`
+                );
+
+        }
+
+
+        if (endValue) {
+
+            end =
+                new Date(
+                    `${endValue}T23:59:59.999`
+                );
+
+        }
+
+
+        return {
+            start,
+            end
+        };
+
+    }
+
+
+    return {
+
+        start: null,
+        end: null
+
+    };
+
+}
+
+
+function getDateFilteredSupplierInvoices() {
+
+    const range =
+        getSupplierDateRange();
+
+
+    return supplierInvoices.filter(
+        invoice => {
+
+            const invoiceDate =
+                new Date(
+                    invoice.date
+                );
+
+
+            if (
+                Number.isNaN(
+                    invoiceDate.getTime()
+                )
+            ) {
+
+                return false;
+
+            }
+
+
+            if (
+                range.start &&
+                invoiceDate <
+                    range.start
+            ) {
+
+                return false;
+
+            }
+
+
+            if (
+                range.end &&
+                invoiceDate >
+                    range.end
+            ) {
+
+                return false;
+
+            }
+
+
+            return true;
+
+        }
+    );
+
+}
+
+
+// ============================================================
 // FILTER INVOICES
 // ============================================================
 
@@ -1506,53 +1782,49 @@ function filterSupplierInvoices(
             .toLowerCase();
 
 
+    // --------------------------------------------------------
+    // FIRST: APPLY DATE FILTER
+    // --------------------------------------------------------
+
+    const dateFilteredInvoices =
+        getDateFilteredSupplierInvoices();
+
+
+    // --------------------------------------------------------
+    // SECOND: APPLY INVOICE NUMBER SEARCH
+    // --------------------------------------------------------
+
     if (!search) {
 
         filteredSupplierInvoices =
-            [...supplierInvoices];
+            [...dateFilteredInvoices];
 
     }
     else {
 
         filteredSupplierInvoices =
-            supplierInvoices.filter(
+            dateFilteredInvoices.filter(
                 invoice => {
 
-                    const invoiceId =
+                    /*
+                     * Search primarily by the human-readable
+                     * invoice number.
+                     *
+                     * Older invoices without invoiceNo still
+                     * remain searchable by their internal ID.
+                     */
+                    const displayInvoiceNo =
                         String(
+                            invoice.invoiceNo ??
                             invoice.id ??
                             invoice.invoiceId ??
-                            invoice.invoiceNo ??
                             ""
                         )
                             .toLowerCase();
 
 
-                    const date =
-                        formatDate(
-                            invoice.date
-                        )
-                            .toLowerCase();
-
-
-                    const rawDate =
-                        invoice.date
-                            ? String(
-                                invoice.date
-                            ).toLowerCase()
-                            : "";
-
-
-                    return (
-                        invoiceId.includes(
-                            search
-                        ) ||
-                        date.includes(
-                            search
-                        ) ||
-                        rawDate.includes(
-                            search
-                        )
+                    return displayInvoiceNo.includes(
+                        search
                     );
 
                 }
@@ -1560,6 +1832,8 @@ function filterSupplierInvoices(
 
     }
 
+
+    updateStats();
 
     renderSummary();
 
@@ -1770,10 +2044,23 @@ function renderSummary() {
                 );
 
 
-            const invoiceId =
+            /*
+             * INTERNAL ID:
+             * Used only for locating/opening the invoice.
+             */
+            const internalInvoiceId =
                 invoice.id ??
                 invoice.invoiceId ??
+                null;
+
+
+            /*
+             * DISPLAY INVOICE NUMBER:
+             * Human-readable invoiceNo is shown to the user.
+             */
+            const displayInvoiceNo =
                 invoice.invoiceNo ??
+                internalInvoiceId ??
                 "-";
 
 
@@ -1796,7 +2083,7 @@ function renderSummary() {
                         "
                     >
                         INV-${escapeHTML(
-                            String(invoiceId)
+                            String(displayInvoiceNo)
                         )}
                     </span>
 
@@ -1835,8 +2122,27 @@ function renderSummary() {
                 "click",
                 async () => {
 
+                    /*
+                     * IMPORTANT:
+                     * Open by internal invoice.id,
+                     * not by invoiceNo.
+                     */
+                    if (
+                        internalInvoiceId ===
+                        null ||
+                        internalInvoiceId ===
+                        undefined
+                    ) {
+
+                        return;
+
+                    }
+
+
                     await showInvoice(
-                        Number(invoiceId)
+                        Number(
+                            internalInvoiceId
+                        )
                     );
 
                 }
@@ -1979,21 +2285,15 @@ async function showInvoice(
          * Only the latest supplier invoice is editable.
          */
 
-        if (
-            finalInvoice &&
-            Number(
-                finalInvoice.id
-            ) ===
-            Number(
-                invoice.id
-            )
-        ) {
+    if (
+    finalInvoice &&
+    Number(finalInvoice.id) === Number(invoice.id) &&
+    FROSTYOPS_ACCESS.hasPermission("invoices:update")
+) {
 
-            openInvoiceEditPopup(
-                invoice
-            );
+    openInvoiceEditPopup(invoice);
 
-        }
+}
 
     }
     catch (error) {
@@ -2032,10 +2332,21 @@ function renderInvoice(
         );
 
 
+    /*
+     * Show the human-readable invoice number.
+     * Fall back to internal ID for older invoices that
+     * do not yet have invoiceNo.
+     */
+    const displayInvoiceNo =
+        invoice.invoiceNo ??
+        invoice.id ??
+        "-";
+
+
     if (invoiceNo) {
 
         invoiceNo.textContent =
-            `INV-${invoice.id}`;
+            `INV-${displayInvoiceNo}`;
 
     }
 
@@ -2752,129 +3063,132 @@ function updateStats() {
     }
 
 
+    // ========================================================
+    // OUTSTANDING BALANCE
+    // NEVER affected by date filter
+    // ========================================================
+
     const outstanding =
         Number(
-            supplier?.outstandingBalance ||
-            0
+            supplier?.outstandingBalance || 0
         );
-
-
-    const totalPurchases =
-        supplierInvoices.reduce(
-            (
-                sum,
-                invoice
-            ) =>
-                sum +
-                Number(
-                    invoice.netTotal ??
-                    invoice.subtotal ??
-                    invoice.amount ??
-                    0
-                ),
-            0
-        );
-
-
-    const currentMonth =
-        new Date().getMonth();
-
-
-    const currentYear =
-        new Date().getFullYear();
-
-
-    const monthlyPurchases =
-        supplierInvoices
-            .filter(
-                invoice => {
-
-                    const date =
-                        new Date(
-                            invoice.date
-                        );
-
-
-                    return (
-                        date.getMonth() ===
-                            currentMonth &&
-                        date.getFullYear() ===
-                            currentYear
-                    );
-
-                }
-            )
-            .reduce(
-                (
-                    sum,
-                    invoice
-                ) =>
-                    sum +
-                    Number(
-                        invoice.netTotal ??
-                        invoice.subtotal ??
-                        invoice.amount ??
-                        0
-                    ),
-                0
-            );
 
 
     if (statNumbers[0]) {
 
         statNumbers[0].textContent =
+            `Rs.${formatMoney(outstanding)}`;
+
+    }
+
+
+    // ========================================================
+    // GET CURRENT DATE FILTER
+    // ========================================================
+
+    const dateFilter =
+        document.getElementById(
+            "supplierDateFilter"
+        )?.value || "today";
+
+
+    const dateFilteredInvoices =
+        getDateFilteredSupplierInvoices();
+
+
+    console.log(
+        "Supplier date filter:",
+        dateFilter,
+        "Invoices:",
+        dateFilteredInvoices
+    );
+
+
+    // ========================================================
+    // PURCHASES FOR SELECTED DATE RANGE
+    // ========================================================
+
+    const selectedRangePurchases =
+        dateFilteredInvoices.reduce(
+            (
+                total,
+                invoice
+            ) => {
+
+                return (
+                    total +
+                    Number(
+                        invoice.netTotal ??
+                        invoice.subtotal ??
+                        invoice.amount ??
+                        0
+                    )
+                );
+
+            },
+            0
+        );
+
+
+    // ========================================================
+    // PURCHASES CARD
+    // ========================================================
+
+    const purchasesElement =
+        document.getElementById(
+            "supplierPurchases"
+        );
+
+
+    if (purchasesElement) {
+
+        purchasesElement.textContent =
             `Rs.${formatMoney(
-                outstanding
+                selectedRangePurchases
             )}`;
 
     }
 
 
-    if (statNumbers[1]) {
+    // ========================================================
+    // THIS MONTH CARD
+    // ========================================================
 
-        statNumbers[1].textContent =
-            `Rs.${formatMoney(
-                totalPurchases
-            )}`;
 
-    }
 
+    // ========================================================
+    // PRODUCTS
+    // NEVER affected by date filter
+    // ========================================================
 
     if (statNumbers[2]) {
 
         statNumbers[2].textContent =
-            `Rs.${formatMoney(
-                monthlyPurchases
-            )}`;
+            supplierProducts.length.toLocaleString(
+                "en-PK"
+            );
 
     }
 
 
-    if (statNumbers[3]) {
-
-        statNumbers[3].textContent =
-            supplierProducts.length
-                .toLocaleString(
-                    "en-PK"
-                );
-
-    }
-
+    // ========================================================
+    // LAST PAYMENT
+    // NEVER affected by date filter
+    // ========================================================
 
     if (
-        statNumbers[4] &&
+        statNumbers[3] &&
         supplier?.lastPayment
     ) {
 
-        statNumbers[4].textContent =
+        statNumbers[3].textContent =
             `Rs.${formatMoney(
-                supplier.lastPayment.amount ||
-                0
+                supplier.lastPayment.amount || 0
             )}`;
 
 
         const lastPaymentSub =
-            statNumbers[4]
+            statNumbers[3]
                 .parentElement
                 ?.querySelector(
                     ".stat-sub"
@@ -2940,6 +3254,9 @@ function createEditButton() {
     button.className =
         "edit-supplier-btn";
 
+        button.hidden =
+    !FROSTYOPS_ACCESS.hasPermission("suppliers:update");
+
 
     button.addEventListener(
         "click",
@@ -2971,6 +3288,16 @@ function createEditButton() {
 // ============================================================
 
 function openEditSupplierModal() {
+
+        if (
+        !FROSTYOPS_ACCESS.hasPermission("suppliers:update")
+    ) {
+        alert(
+            "You do not have permission to edit supplier information."
+        );
+
+        return;
+    }
 
     if (!supplier) {
         return;
@@ -3334,6 +3661,17 @@ async function updateSupplier(
 ) {
 
     event.preventDefault();
+
+
+        if (
+        !FROSTYOPS_ACCESS.hasPermission("suppliers:update")
+    ) {
+        alert(
+            "You do not have permission to update suppliers."
+        );
+
+        return;
+    }
 
 
     if (!supplier) {
@@ -3722,6 +4060,7 @@ async function updateSupplier(
 
         }
 
+
         if (saveButton) {
 
             saveButton.disabled =
@@ -3766,6 +4105,16 @@ function openInvoiceEditPopup(
     invoice
 ) {
 
+        if (
+        !FROSTYOPS_ACCESS.hasPermission("invoices:update")
+    ) {
+        alert(
+            "You do not have permission to edit purchase invoices."
+        );
+
+        return;
+    }
+
     editingInvoice =
         structuredClone(
             invoice
@@ -3776,6 +4125,16 @@ function openInvoiceEditPopup(
         document.getElementById(
             "editInvoiceInfo"
         );
+
+
+    /*
+     * Display invoiceNo to the user.
+     * Internal invoice.id remains untouched elsewhere.
+     */
+    const displayInvoiceNo =
+        invoice.invoiceNo ??
+        invoice.id ??
+        "-";
 
 
     if (info) {
@@ -3790,7 +4149,7 @@ function openInvoiceEditPopup(
 
                 INV-${escapeHTML(
                     String(
-                        invoice.id ?? ""
+                        displayInvoiceNo
                     )
                 )}
 
@@ -4641,6 +5000,16 @@ async function applySupplierReturnLocally(
 
 async function saveSupplierInvoiceEdit() {
 
+        if (
+        !FROSTYOPS_ACCESS.hasPermission("invoices:update")
+    ) {
+        alert(
+            "You do not have permission to update purchase invoices."
+        );
+
+        return;
+    }
+
     if (!editingInvoice) {
         return;
     }
@@ -5232,12 +5601,138 @@ async function saveSupplierInvoiceEdit() {
 
 }
 
+// ============================================================
+// SUPPLIER DETAILS - DYNAMIC COMPANY INFORMATION
+// ============================================================
+
+function buildSupplierCompanyInfoHTML(company) {
+
+    let html = "";
+
+
+    // COMPANY NAME
+
+    if (company.companyName) {
+
+        html += `
+            <div class="company-name">
+                ${escapeHTML(company.companyName)}
+            </div>
+        `;
+
+    }
+
+
+    // ADDRESS
+
+    const addressLines =
+        Array.isArray(company.addressLines)
+            ? company.addressLines
+            : [];
+
+
+    if (addressLines.length > 0) {
+
+        html += `<div class="company-address">`;
+
+        if (company.headOfficeLabel) {
+
+            html += `
+                ${escapeHTML(company.headOfficeLabel)}:
+                ${escapeHTML(addressLines[0])}
+            `;
+
+        } else {
+
+            html += escapeHTML(addressLines[0]);
+
+        }
+
+
+        addressLines.slice(1).forEach(address => {
+
+            html += `
+                <br>
+                ${escapeHTML(address)}
+            `;
+
+        });
+
+        html += `</div>`;
+
+    }
+
+
+    // CONTACT INFORMATION
+
+    const contacts = [];
+
+
+    if (company.telephoneNumbers?.length) {
+
+        contacts.push(
+            `${escapeHTML(company.telephoneLabel || "Tel #")} ${
+                company.telephoneNumbers
+                    .map(number => escapeHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+
+    if (company.mobileNumbers?.length) {
+
+        contacts.push(
+            `${escapeHTML(company.mobileLabel || "Mobile #")} ${
+                company.mobileNumbers
+                    .map(number => escapeHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+
+    if (company.email) {
+
+        contacts.push(
+            escapeHTML(company.email)
+        );
+
+    }
+
+
+    if (company.website) {
+
+        contacts.push(
+            escapeHTML(company.website)
+        );
+
+    }
+
+
+    if (contacts.length > 0) {
+
+        html += `
+            <div class="company-address">
+                ${contacts.join("<br>")}
+            </div>
+        `;
+
+    }
+
+
+    return html;
+
+}
+
 
 // ============================================================
 // PRINT SUPPLIER SUMMARY
 // ============================================================
 
-function printSupplierSummary() {
+async function printSupplierSummary() {
 
     if (!supplier) {
 
@@ -5299,6 +5794,40 @@ function printSupplierSummary() {
         return;
 
     }
+
+    // =====================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// =====================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildSupplierCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Supplier statement company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const supplierName =
@@ -5426,10 +5955,14 @@ function printSupplierSummary() {
                         );
 
 
+                    /*
+                     * Use the human-readable invoice number.
+                     * Older invoices fall back to internal ID.
+                     */
                     const invoiceNo =
-                        invoice.invoiceNo ||
-                        invoice.id ||
-                        invoice.invoiceId ||
+                        invoice.invoiceNo ??
+                        invoice.id ??
+                        invoice.invoiceId ??
                         "-";
 
 
@@ -5949,44 +6482,19 @@ th {
 <div class="statement">
 
 
-    <div class="header">
+ <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            &nbsp;&nbsp;
-
-            Mobile # 0345-9101300 /
-            0317-1234570
-
-            <br>
-
-            Peshawar Pakistan
-
-        </div>
-
-
-        <div class="statement-title">
-            SUPPLIER STATEMENT / HISTORY
-        </div>
-
-
-        <div class="supplier-name">
-            ${escapeHTML(supplierName)}
-        </div>
-
+    <div class="statement-title">
+        SUPPLIER STATEMENT / HISTORY
     </div>
+
+    <div class="supplier-name">
+        ${escapeHTML(supplierName)}
+    </div>
+
+</div>
 
 
     <div class="info">
@@ -6250,67 +6758,82 @@ window.onafterprint = function() {
 
 function setupButtons() {
 
-    const purchaseButton =
-        document.getElementById(
-            "purchaseStockBtn"
-        );
+const canCreateInvoices =
+    FROSTYOPS_ACCESS.hasPermission("invoices:create");
 
+const purchaseButton =
+    document.getElementById("purchaseStockBtn");
 
-    if (purchaseButton) {
+if (purchaseButton) {
 
-        purchaseButton.addEventListener(
-            "click",
-            () => {
+    purchaseButton.hidden = !canCreateInvoices;
 
-                window.location.href =
-                    `purchase-stocks.html?supplierId=${supplierId}`;
+    purchaseButton.addEventListener(
+        "click",
+        () => {
 
+            if (!FROSTYOPS_ACCESS.hasPermission("invoices:create")) {
+                alert("You do not have permission to purchase stock.");
+                return;
             }
-        );
 
-    }
+            window.location.href =
+                `purchase-stocks.html?supplierId=${supplierId}`;
+        }
+    );
+}
 
+const addPurchaseButton =
+    document.getElementById("addPurchaseBtn");
 
-    const addPurchaseButton =
-        document.getElementById(
-            "addPurchaseBtn"
-        );
+if (addPurchaseButton) {
 
+    addPurchaseButton.hidden = !canCreateInvoices;
 
-    if (addPurchaseButton) {
+    addPurchaseButton.addEventListener(
+        "click",
+        () => {
 
-        addPurchaseButton.addEventListener(
-            "click",
-            () => {
-
-                window.location.href =
-                    `purchase-stocks.html?supplierId=${supplierId}`;
-
+            if (!FROSTYOPS_ACCESS.hasPermission("invoices:create")) {
+                alert("You do not have permission to purchase stock.");
+                return;
             }
-        );
 
-    }
-
+            window.location.href =
+                `purchase-stocks.html?supplierId=${supplierId}`;
+        }
+    );
+}
 
     const addProductButton =
-        document.getElementById(
-            "addProductBtn"
-        );
+    document.getElementById("addProductBtn");
 
+if (addProductButton) {
 
-    if (addProductButton) {
+    addProductButton.hidden =
+        !FROSTYOPS_ACCESS.hasPermission("products:create");
 
-        addProductButton.addEventListener(
-            "click",
-            () => {
+    addProductButton.addEventListener(
+        "click",
+        () => {
 
-                window.location.href =
-                    `Products.html?supplierId=${supplierId}`;
+            if (
+                !FROSTYOPS_ACCESS.hasPermission("products:create")
+            ) {
+                alert(
+                    "You do not have permission to create products."
+                );
 
+                return;
             }
-        );
 
-    }
+            window.location.href =
+                `Products.html?supplierId=${supplierId}`;
+
+        }
+    );
+
+}
 
 
     const printLink =
@@ -6405,9 +6928,9 @@ function setupButtons() {
 // REAL INVOICE PRINT
 // ============================================================
 
-function printRealInvoice(
+async function printRealInvoice(
     invoice
-) {
+) { 
 
     if (!invoice) {
 
@@ -6437,6 +6960,41 @@ function printRealInvoice(
         return;
 
     }
+
+
+    // ===================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// ===================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildSupplierCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Supplier invoice company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const invoiceDate =
@@ -6631,6 +7189,16 @@ function printRealInvoice(
         );
 
 
+    /*
+     * Human-readable invoice number for the print title
+     * and printed invoice.
+     */
+    const displayInvoiceNo =
+        invoice.invoiceNo ??
+        invoice.id ??
+        "-";
+
+
     printWindow.document.write(`
 
 <!DOCTYPE html>
@@ -6644,7 +7212,7 @@ function printRealInvoice(
 <title>
     Invoice ${escapeHTML(
         String(
-            invoice.id || ""
+            displayInvoiceNo
         )
     )}
 </title>
@@ -6953,38 +7521,15 @@ body {
 <div class="invoice">
 
 
-    <div class="header">
+  <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-            &nbsp;&nbsp;
-
-            Mobile # 0345-9101300 /
-            0317-1234570
-
-            <br>
-
-            Peshawar Pakistan
-
-        </div>
-
-
-        <div class="invoice-title">
-            PURCHASE INVOICE
-        </div>
-
+    <div class="invoice-title">
+        PURCHASE INVOICE
     </div>
+
+</div>
 
 
     <table class="info-table">
@@ -7009,8 +7554,7 @@ body {
             <td class="info-value">
                 ${escapeHTML(
                     String(
-                        invoice.id ||
-                        "-"
+                        displayInvoiceNo
                     )
                 )}
             </td>

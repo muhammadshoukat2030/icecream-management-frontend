@@ -16,7 +16,7 @@ const API = window.APP_CONFIG.API;
 
 let data;
 let products = [];
-
+let product_detailsId;
 const companyOptions = [];
 const categoryOptions = [];
 
@@ -726,7 +726,54 @@ async function getCompanies() {
 // INITIALIZE PAGE
 // ===========================================================
 
+// ===========================================================
+// INITIALIZE PAGE
+// ===========================================================
+
 async function initializePage() {
+
+    // ========================================
+    // PRODUCTS PAGE ACCESS CHECK
+    // ========================================
+
+    if (
+        !FROSTYOPS_ACCESS.requirePagePermission(
+            "products:read"
+        )
+    ) {
+        return;
+    }
+
+    // ========================================
+// CREATE PRODUCT ACCESS
+// ========================================
+
+const canCreateProducts =
+    FROSTYOPS_ACCESS.hasPermission("products:create");
+
+const openAddButton =
+    document.getElementById("openAddBtn");
+
+if (openAddButton) {
+    openAddButton.hidden = !canCreateProducts;
+}
+
+
+// ========================================
+// EDIT PRODUCT ACCESS
+// ========================================
+
+const editProductButton =
+    document.getElementById("editProductBtn");
+
+if (editProductButton) {
+    editProductButton.hidden =
+        !FROSTYOPS_ACCESS.hasPermission("products:update");
+}
+
+    // ========================================
+    // EXISTING INITIALIZATION
+    // ========================================
 
     await getCategories();
 
@@ -763,6 +810,13 @@ function renderProductsTable() {
 
 
     tbody.innerHTML = "";
+
+
+const canUpdateProducts =
+    FROSTYOPS_ACCESS.hasPermission("products:update");
+
+    const canDeleteProducts =
+    FROSTYOPS_ACCESS.hasPermission("products:delete");
 
 
     const query =
@@ -832,19 +886,23 @@ function renderProductsTable() {
 
                 <div class="action-cell">
 
-                    <button
-                        class="btn btn-edit"
-                        data-idx="${idx}"
-                        data-action="edit">
-                        &#9998; Edit
-                    </button>
+                  ${canUpdateProducts ? `
+    <button
+        class="btn btn-edit"
+        data-idx="${idx}"
+        data-action="edit">
+        &#9998; Edit
+    </button>
+` : ""}
 
-                    <button
-                        class="btn btn-delete"
-                        data-idx="${idx}"
-                        data-action="delete">
-                        &#128465; Delete
-                    </button>
+                   ${canDeleteProducts ? `
+    <button
+        class="btn btn-delete"
+        data-idx="${idx}"
+        data-action="delete">
+        &#128465; Delete
+    </button>
+` : ""}
 
                 </div>
 
@@ -859,7 +917,274 @@ function renderProductsTable() {
 
 }
 
+ // ===========================================================
+// RECENT PRODUCT ACTIVITY - OFFLINE ONLY
+// ===========================================================
 
+async function loadProductActivity(productId) {
+
+    const container =
+        document.getElementById(
+            "productActivityList"
+        );
+
+
+    if (!container) {
+        return;
+    }
+
+
+    container.innerHTML = "";
+
+
+    try {
+
+        // =====================================================
+        // GET INVOICES FROM INDEXEDDB
+        // =====================================================
+
+        const invoices =
+            await getAllFromOfflineDB(
+                "invoices"
+            );
+
+
+        // =====================================================
+        // FIND INVOICES CONTAINING THIS PRODUCT
+        // =====================================================
+
+        const productInvoices =
+            (Array.isArray(invoices)
+                ? invoices
+                : []
+            )
+            .filter(
+                invoice => {
+
+                    if (
+                        !Array.isArray(
+                            invoice.items
+                        )
+                    ) {
+                        return false;
+                    }
+
+
+                    return invoice.items.some(
+                        item =>
+                            Number(
+                                item.productId
+                            ) === Number(
+                                productId
+                            )
+                    );
+
+                }
+            )
+            .sort(
+                (a, b) => {
+
+                    const dateDifference =
+                        new Date(b.date) -
+                        new Date(a.date);
+
+
+                    if (
+                        dateDifference !== 0
+                    ) {
+                        return dateDifference;
+                    }
+
+
+                    return (
+                        Number(b.id) -
+                        Number(a.id)
+                    );
+
+                }
+            )
+            .slice(
+                0,
+                10
+            );
+
+
+        // =====================================================
+        // NO ACTIVITY
+        // =====================================================
+
+        if (
+            productInvoices.length === 0
+        ) {
+
+            container.innerHTML = `
+                <div class="product-activity-empty">
+                    No purchase or issue history available offline.
+                </div>
+            `;
+
+            return;
+        }
+
+
+        // =====================================================
+        // RENDER ACTIVITY
+        // =====================================================
+
+        productInvoices.forEach(
+            invoice => {
+
+                const item =
+                    invoice.items.find(
+                        invoiceItem =>
+                            Number(
+                                invoiceItem.productId
+                            ) === Number(
+                                productId
+                            )
+                    );
+
+
+                if (!item) {
+                    return;
+                }
+
+
+                const isSupplier =
+                    String(
+                        invoice.type || ""
+                    ).toLowerCase() ===
+                    "supplier";
+
+
+                const activityType =
+                    isSupplier
+                        ? "Bought"
+                        : "Issued";
+
+
+                const partyName =
+                    invoice.partyName ||
+                    (
+                        isSupplier
+                            ? "Unknown Supplier"
+                            : "Unknown Salesman"
+                    );
+
+
+                const quantity =
+                    Number(
+                        item.quantity || 0
+                    );
+
+
+                const returnedQuantity =
+                    Number(
+                        item.returnQuantity ??
+                        item.returnedQuantity ??
+                        0
+                    );
+
+
+                const netQuantity =
+                    Math.max(
+                        quantity -
+                        returnedQuantity,
+                        0
+                    );
+
+
+                const date =
+                    invoice.date
+                        ? new Date(
+                            invoice.date
+                        ).toLocaleDateString(
+                            "en-GB",
+                            {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric"
+                            }
+                        )
+                        : "-";
+
+
+                const row =
+                    document.createElement(
+                        "div"
+                    );
+
+
+                row.className =
+                    "product-activity-row";
+
+
+                row.innerHTML = `
+
+                    <div class="product-activity-main">
+
+                        <div class="product-activity-type">
+
+                            ${activityType}
+
+                        </div>
+
+                        <div class="product-activity-party">
+
+                            ${partyName}
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="product-activity-quantity">
+
+                        ${
+                            isSupplier
+                                ? quantity
+                                : netQuantity
+                        }
+                        units
+
+                    </div>
+
+
+                    <div class="product-activity-date">
+
+                        ${date}
+
+                    </div>
+
+                `;
+
+
+                container.appendChild(
+                    row
+                );
+
+            }
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Product activity load error:",
+            error
+        );
+
+
+        container.innerHTML = `
+            <div class="product-activity-empty">
+                Unable to load product activity.
+            </div>
+        `;
+
+    }
+
+}
 // ===========================================================
 // Show Product Details
 // ===========================================================
@@ -869,13 +1194,15 @@ function showProductDetails(idx) {
     const row =
         products[idx];
 
-
     if (!row) return;
 
+    // Store the actual database product ID,
+    // not the array index.
+    product_detailsId =
+        row.id;
 
     selectedIndex =
         idx;
-
 
     document.getElementById(
         "editProductForm"
@@ -990,8 +1317,43 @@ function showProductDetails(idx) {
 
 
     renderProductsTable();
+        // =======================================================
+    // LOAD RECENT PRODUCT ACTIVITY
+    // OFFLINE ONLY
+    // =======================================================
 
+    loadProductActivity(
+        row.id
+    );
 }
+
+///////////////////////////////////////////////////////////////
+// product Details page transfer
+//////////////////////////////////////////////////////////////
+
+document
+    .getElementById("viewDetailsBtn")
+    .addEventListener("click", () => {
+
+        if (
+            product_detailsId === undefined ||
+            product_detailsId === null ||
+            product_detailsId === ""
+        ) {
+            alert("Product ID is missing. Please select a product.");
+            return;
+        }
+
+        console.log(
+            "Opening product details:",
+            product_detailsId
+        );
+
+        window.location.href =
+            `product-details.html?id=${encodeURIComponent(product_detailsId)}`;
+
+    });
+/////////////////////////////////////////////////////////////////
 
 
 // ===========================================================
@@ -1005,6 +1367,13 @@ document
     .addEventListener(
         "click",
         () => {
+
+            if (
+    !FROSTYOPS_ACCESS.hasPermission("products:update")
+) {
+    alert("You do not have permission to edit products.");
+    return;
+}
 
             if (
                 selectedIndex === null
@@ -1099,6 +1468,12 @@ document
     .addEventListener(
         "click",
         async () => {
+            if (
+    !FROSTYOPS_ACCESS.hasPermission("products:update")
+) {
+    alert("You do not have permission to update products.");
+    return;
+}
 
             if (
                 selectedIndex === null
@@ -1681,6 +2056,15 @@ document
                 "delete"
             ) {
 
+
+                if (
+    !FROSTYOPS_ACCESS.hasPermission("products:delete")
+) {
+    alert("You do not have permission to delete products.");
+    return;
+}
+
+
                 e.stopPropagation();
 
 
@@ -1970,7 +2354,13 @@ document
                 btn.dataset.action ===
                 "edit"
             ) {
-
+                
+                if (
+    !FROSTYOPS_ACCESS.hasPermission("products:update")
+) {
+    alert("You do not have permission to edit products.");
+    return;
+}
                 e.stopPropagation();
 
 
@@ -2123,6 +2513,9 @@ function updateStatCounts() {
 // ===========================================================
 
 let manualRows = [];
+
+
+
 
 
 // ===========================================================
@@ -2520,6 +2913,13 @@ document
     .addEventListener(
         "click",
         async () => {
+
+            if (
+    !FROSTYOPS_ACCESS.hasPermission("products:create")
+) {
+    alert("You do not have permission to create products.");
+    return;
+}
 
             // =================================================
             // VALIDATE ROWS
@@ -2985,17 +3385,19 @@ document
 // ===========================================================
 
 document
-    .getElementById(
-        "openAddBtn"
-    )
-    .addEventListener(
-        "click",
-        () => {
+    .getElementById("openAddBtn")
+    .addEventListener("click", () => {
 
-            showManualEntry();
-
+        if (
+            !FROSTYOPS_ACCESS.hasPermission("products:create")
+        ) {
+            alert("You do not have permission to add products.");
+            return;
         }
-    );
+
+        showManualEntry();
+
+    });
 
 
 // ===========================================================

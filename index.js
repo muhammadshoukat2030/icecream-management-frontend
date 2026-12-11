@@ -1,4 +1,3 @@
-
 // ============================================================
 // FROSTYOPS - DASHBOARD
 // Offline-first dashboard
@@ -29,26 +28,11 @@ function escapeHTML(value) {
     return String(
         value ?? ""
     )
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-        .replace(
-            /</g,
-            "&lt;"
-        )
-        .replace(
-            />/g,
-            "&gt;"
-        )
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-        .replace(
-            /'/g,
-            "&#039;"
-        );
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
 
 }
 
@@ -60,9 +44,7 @@ function escapeHTML(value) {
 function getLocalStorageUser() {
 
     const user =
-        localStorage.getItem(
-            "user"
-        );
+        localStorage.getItem("user");
 
 
     if (!user) {
@@ -77,9 +59,7 @@ function getLocalStorageUser() {
 
     try {
 
-        return JSON.parse(
-            user
-        );
+        return JSON.parse(user);
 
     }
     catch (error) {
@@ -107,9 +87,7 @@ adminUser =
 if (adminUser) {
 
     const adminElement =
-        document.getElementById(
-            "admin"
-        );
+        document.getElementById("admin");
 
 
     if (adminElement) {
@@ -127,51 +105,88 @@ if (adminUser) {
 // ============================================================
 
 const totalProductsElement =
-    document.getElementById(
-        "totalProducts"
-    );
+    document.getElementById("totalProducts");
 
 
 const totalStocksElement =
-    document.getElementById(
-        "totalStocks"
-    );
+    document.getElementById("totalStocks");
 
 
 const totalSalesmenElement =
-    document.getElementById(
-        "totalSalesmen"
-    );
+    document.getElementById("totalSalesmen");
 
 
 const todayIssuedElement =
-    document.getElementById(
-        "todayIssued"
-    );
+    document.getElementById("todayIssued");
 
 
 const todaySalesValueElement =
-    document.getElementById(
-        "todaySalesValue"
-    );
+    document.getElementById("todaySalesValue");
+
+
+// ============================================================
+// NET CASH ELEMENT
+// ============================================================
+//
+// New dashboard ID:
+// #cashReceived
+//
+// Fallback:
+// #commissionProfit
+//
+// The fallback prevents the dashboard from breaking if the
+// HTML has not yet been updated.
+// ============================================================
+
+const cashReceivedElement =
+    document.getElementById("cashReceived") ||
+    document.getElementById("commissionProfit");
+
+
+// ============================================================
+// CASH PERIOD FILTER
+// ============================================================
+//
+// New dashboard IDs:
+// #cashPeriodFilter
+// #cashCustomRange
+// #cashStartDate
+// #cashEndDate
+//
+// Fallback to the previous profit IDs so the existing dashboard
+// continues working while HTML is being updated.
+// ============================================================
+
+const cashPeriodFilter =
+    document.getElementById("cashPeriodFilter") ||
+    document.getElementById("profitPeriodFilter");
+
+
+const cashCustomRange =
+    document.getElementById("cashCustomRange") ||
+    document.getElementById("profitCustomRange");
+
+
+const cashStartDate =
+    document.getElementById("cashStartDate") ||
+    document.getElementById("profitStartDate");
+
+
+const cashEndDate =
+    document.getElementById("cashEndDate") ||
+    document.getElementById("profitEndDate");
 
 
 const stockTableBody =
-    document.getElementById(
-        "Values"
-    );
+    document.getElementById("Values");
 
 
 const invoiceTableBody =
-    document.getElementById(
-        "Values2"
-    );
+    document.getElementById("Values2");
 
 
 const salesmenList =
-    document.getElementById(
-        "salesmenList"
-    );
+    document.getElementById("salesmenList");
 
 
 // ============================================================
@@ -180,9 +195,15 @@ const salesmenList =
 
 let dashboardInvoices = [];
 
+let dashboardAllInvoices = [];
+
 let dashboardSalesmen = [];
 
 let dashboardProducts = [];
+
+let dashboardExpenses = [];
+
+let dashboardSuppliers = [];
 
 let activeAnalyticsPeriod =
     "weekly";
@@ -192,30 +213,20 @@ let activeAnalyticsPeriod =
 // FORMAT MONEY
 // ============================================================
 
-function formatMoney(
-    value
-) {
+function formatMoney(value) {
 
     const number =
-        Number(
-            value
-        );
+        Number(value);
 
 
-    if (
-        !Number.isFinite(
-            number
-        )
-    ) {
+    if (!Number.isFinite(number)) {
 
         return "0";
 
     }
 
 
-    return number.toLocaleString(
-        "en-PK"
-    );
+    return number.toLocaleString("en-PK");
 
 }
 
@@ -224,49 +235,33 @@ function formatMoney(
 // FORMAT COMPACT MONEY
 // ============================================================
 
-function formatCompactMoney(
-    value
-) {
+function formatCompactMoney(value) {
 
     const number =
-        Number(
-            value || 0
-        );
+        Number(value || 0);
 
 
-    if (
-        number >=
-        1000000
-    ) {
+    if (number >= 1000000) {
 
         return (
-            number /
-            1000000
-        ).toFixed(1) +
-        "M";
+            number / 1000000
+        ).toFixed(1) + "M";
 
     }
 
 
-    if (
-        number >=
-        1000
-    ) {
+    if (number >= 1000) {
 
         return (
-            number /
-            1000
-        ).toFixed(1) +
-        "K";
+            number / 1000
+        ).toFixed(1) + "K";
 
     }
 
 
     return Math.round(
         number
-    ).toLocaleString(
-        "en-PK"
-    );
+    ).toLocaleString("en-PK");
 
 }
 
@@ -275,9 +270,7 @@ function formatCompactMoney(
 // FORMAT DATE
 // ============================================================
 
-function formatDate(
-    dateValue
-) {
+function formatDate(dateValue) {
 
     if (!dateValue) {
 
@@ -287,16 +280,10 @@ function formatDate(
 
 
     const date =
-        new Date(
-            dateValue
-        );
+        new Date(dateValue);
 
 
-    if (
-        Number.isNaN(
-            date.getTime()
-        )
-    ) {
+    if (Number.isNaN(date.getTime())) {
 
         return "-";
 
@@ -322,9 +309,7 @@ function formatDate(
 function showCurrentDate() {
 
     const element =
-        document.getElementById(
-            "currentDate"
-        );
+        document.getElementById("currentDate");
 
 
     if (!element) {
@@ -355,9 +340,7 @@ function showCurrentDate() {
 // CHECK TODAY
 // ============================================================
 
-function isToday(
-    dateValue
-) {
+function isToday(dateValue) {
 
     if (!dateValue) {
 
@@ -367,16 +350,10 @@ function isToday(
 
 
     const date =
-        new Date(
-            dateValue
-        );
+        new Date(dateValue);
 
 
-    if (
-        Number.isNaN(
-            date.getTime()
-        )
-    ) {
+    if (Number.isNaN(date.getTime())) {
 
         return false;
 
@@ -405,9 +382,7 @@ function isToday(
 // INVOICE SALES VALUE
 // ============================================================
 
-function getInvoiceSalesValue(
-    invoice
-) {
+function getInvoiceSalesValue(invoice) {
 
     const value =
         Number(
@@ -418,9 +393,37 @@ function getInvoiceSalesValue(
         );
 
 
-    return Number.isFinite(
-        value
-    )
+    return Number.isFinite(value)
+        ? value
+        : 0;
+
+}
+
+
+// ============================================================
+// INVOICE CASH VALUE
+// ============================================================
+//
+// Cash received is taken directly from the invoice cash field.
+//
+// Primary field:
+// invoice.cash
+//
+// Fallback:
+// invoice.Cash
+// ============================================================
+
+function getInvoiceCashValue(invoice) {
+
+    const value =
+        Number(
+            invoice?.cash ??
+            invoice?.Cash ??
+            0
+        );
+
+
+    return Number.isFinite(value)
         ? value
         : 0;
 
@@ -431,14 +434,10 @@ function getInvoiceSalesValue(
 // INVOICE NET UNITS
 // ============================================================
 
-function getInvoiceNetUnits(
-    invoice
-) {
+function getInvoiceNetUnits(invoice) {
 
     const items =
-        Array.isArray(
-            invoice?.items
-        )
+        Array.isArray(invoice?.items)
             ? invoice.items
             : [];
 
@@ -466,8 +465,7 @@ function getInvoiceNetUnits(
             return (
                 total +
                 Math.max(
-                    quantity -
-                    returned,
+                    quantity - returned,
                     0
                 )
             );
@@ -485,6 +483,20 @@ function getInvoiceNetUnits(
 
 async function loadDashboard() {
 
+
+        // ========================================
+    // DASHBOARD ACCESS CHECK
+    // ========================================
+
+    if (
+        !FROSTYOPS_ACCESS.requirePagePermission(
+            "dashboard:read"
+        )
+    ) {
+        return;
+    }
+
+
     try {
 
         console.log(
@@ -496,66 +508,97 @@ async function loadDashboard() {
         // SYNC INVOICES
         // =====================================================
 
-       if (navigator.onLine) {
+        if (navigator.onLine) {
 
-        await initialDatabaseSync();
+            await initialDatabaseSync();
 
-        await processSyncQueue();
+            await processSyncQueue();
 
-        await syncInvoicesToOfflineDB();
-    }
+            await syncInvoicesToOfflineDB();
+
+        }
 
 
         // =====================================================
-        // READ LOCAL DATA
+        // LOAD EXPENSES
         // =====================================================
 
-        const [
-            products,
-            salesmen,
-            invoices
-        ] =
-            await Promise.all([
+        await loadDashboardExpenses();
 
-                getAllFromOfflineDB(
-                    "products"
-                ),
 
-                getAllFromOfflineDB(
-                    "salesmen"
-                ),
+       // =====================================================
+// READ LOCAL DATA
+// =====================================================
 
-                getAllFromOfflineDB(
-                    "invoices"
-                )
+const [
+    products,
+    salesmen,
+    suppliers,
+    invoices
+] =
+    await Promise.all([
 
-            ]);
+        getAllFromOfflineDB(
+            "products"
+        ),
+
+        getAllFromOfflineDB(
+            "salesmen"
+        ),
+
+        getAllFromOfflineDB(
+            "suppliers"
+        ),
+
+        getAllFromOfflineDB(
+            "invoices"
+        )
+
+    ]);
 
 
         dashboardProducts =
-            Array.isArray(
-                products
-            )
+            Array.isArray(products)
                 ? products
                 : [];
 
 
         dashboardSalesmen =
-            Array.isArray(
-                salesmen
-            )
+            Array.isArray(salesmen)
                 ? salesmen
                 : [];
 
 
+        dashboardSuppliers =
+    Array.isArray(suppliers)
+        ? suppliers
+        : [];
+
+
+    // Update Financial Overview cards
+updateDashboardTotalExpenses();
+updateDashboardOutstandingBalances();
+
+
+
+        // =====================================================
+        // ALL INVOICES
+        // Used for cash received calculation.
+        // =====================================================
+
+        dashboardAllInvoices =
+            Array.isArray(invoices)
+                ? invoices
+                : [];
+
+
+        // =====================================================
+        // SALESMAN INVOICES
+        // Used for salesman-related dashboard sections.
+        // =====================================================
+
         dashboardInvoices =
-            (
-                Array.isArray(
-                    invoices
-                )
-                    ? invoices
-                    : []
-            )
+            dashboardAllInvoices
                 .filter(
                     invoice =>
                         String(
@@ -583,17 +626,13 @@ async function loadDashboard() {
 
 
                         const safeDateA =
-                            Number.isFinite(
-                                dateA
-                            )
+                            Number.isFinite(dateA)
                                 ? dateA
                                 : 0;
 
 
                         const safeDateB =
-                            Number.isFinite(
-                                dateB
-                            )
+                            Number.isFinite(dateB)
                                 ? dateB
                                 : 0;
 
@@ -614,12 +653,8 @@ async function loadDashboard() {
 
 
                         return (
-                            Number(
-                                b?.id
-                            ) -
-                            Number(
-                                a?.id
-                            )
+                            Number(b?.id) -
+                            Number(a?.id)
                         );
 
                     }
@@ -639,9 +674,28 @@ async function loadDashboard() {
 
 
         console.log(
+            "Dashboard all invoices:",
+            dashboardAllInvoices
+        );
+
+
+        console.log(
             "Dashboard salesman invoices:",
             dashboardInvoices
         );
+
+
+        console.log(
+            "Dashboard expenses:",
+            dashboardExpenses
+        );
+
+
+        // =====================================================
+        // NET CASH
+        // =====================================================
+
+        updateDashboardCashReceived();
 
 
         // =====================================================
@@ -707,6 +761,9 @@ async function loadDashboard() {
             "Dashboard loading error:",
             error
         );
+
+
+        renderCashReceived(0);
 
 
         renderStats({
@@ -797,6 +854,219 @@ async function loadDashboard() {
 
 
 // ============================================================
+// LOAD DASHBOARD EXPENSES
+// ============================================================
+//
+// Expenses are loaded from IndexedDB first.
+//
+// When online:
+// - pending expense operations are respected
+// - server expenses are downloaded
+// - IndexedDB is refreshed
+//
+// When offline:
+// - existing IndexedDB expenses are kept
+//
+// This preserves the existing offline-first behavior.
+// ============================================================
+
+async function loadDashboardExpenses() {
+
+    try {
+
+        const localExpenses =
+            await getAllFromOfflineDB(
+                "expenses"
+            );
+
+
+        dashboardExpenses =
+            Array.isArray(localExpenses)
+                ? localExpenses
+                : [];
+
+
+        // =====================================================
+        // OFFLINE
+        // =====================================================
+
+        if (!navigator.onLine) {
+
+            console.log(
+                "Offline: using local dashboard expenses."
+            );
+
+            return;
+
+        }
+
+
+        // =====================================================
+        // CHECK PENDING EXPENSE SYNC
+        // =====================================================
+
+        let pendingExpenseSync =
+            false;
+
+
+        try {
+
+            const queue =
+                await getAllFromOfflineDB(
+                    "syncQueue"
+                );
+
+
+            if (Array.isArray(queue)) {
+
+                pendingExpenseSync =
+                    queue.some(
+                        item => {
+
+                            const url =
+                                String(
+                                    item?.url ||
+                                    item?.endpoint ||
+                                    ""
+                                );
+
+
+                            return (
+                                url.includes(
+                                    "/expenses"
+                                )
+                            );
+
+                        }
+                    );
+
+            }
+
+        }
+        catch (queueError) {
+
+            console.warn(
+                "Could not inspect expense sync queue:",
+                queueError
+            );
+
+        }
+
+
+        // =====================================================
+        // DO NOT OVERWRITE LOCAL CHANGES
+        // =====================================================
+
+        if (pendingExpenseSync) {
+
+            console.log(
+                "Pending expense sync detected. Keeping local expenses."
+            );
+
+            return;
+
+        }
+
+
+        // =====================================================
+        // FETCH SERVER EXPENSES
+        // =====================================================
+
+        const response =
+            await fetch(
+                `${API_URL}/expenses`,
+                {
+                    credentials:
+                        "include"
+                }
+            );
+
+
+        if (
+            response.status ===
+            401
+        ) {
+
+            window.location.href =
+                "login.html";
+
+            return;
+
+        }
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                `Expenses request failed: ${response.status}`
+            );
+
+        }
+
+
+        const data =
+            await response.json();
+
+
+        if (
+            !data ||
+            !Array.isArray(
+                data.expenses
+            )
+        ) {
+
+            throw new Error(
+                "Invalid expenses response."
+            );
+
+        }
+
+
+        // =====================================================
+        // REFRESH LOCAL EXPENSES
+        // =====================================================
+
+        await clearOfflineStore(
+            "expenses"
+        );
+
+
+        for (
+            const expense
+            of data.expenses
+        ) {
+
+            await saveToOfflineDB(
+                "expenses",
+                expense
+            );
+
+        }
+
+
+        dashboardExpenses =
+            data.expenses;
+
+
+        console.log(
+            "Dashboard expenses synchronized:",
+            dashboardExpenses
+        );
+
+    }
+    catch (error) {
+
+        console.warn(
+            "Dashboard expense sync failed. Keeping local expenses:",
+            error
+        );
+
+    }
+
+}
+
+
+// ============================================================
 // CALCULATE DASHBOARD STATS
 // ============================================================
 
@@ -807,25 +1077,19 @@ function calculateStats(
 ) {
 
     const safeProducts =
-        Array.isArray(
-            products
-        )
+        Array.isArray(products)
             ? products
             : [];
 
 
     const safeSalesmen =
-        Array.isArray(
-            salesmen
-        )
+        Array.isArray(salesmen)
             ? salesmen
             : [];
 
 
     const safeInvoices =
-        Array.isArray(
-            invoices
-        )
+        Array.isArray(invoices)
             ? invoices
             : [];
 
@@ -924,17 +1188,1023 @@ function calculateStats(
 
 
 // ============================================================
+// CASH / EXPENSE DATE HELPERS
+// ============================================================
+
+function parseCashDate(dateValue) {
+
+    if (!dateValue) {
+
+        return null;
+
+    }
+
+
+    if (
+        typeof dateValue === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(
+            dateValue
+        )
+    ) {
+
+        const [
+            year,
+            month,
+            day
+        ] =
+            dateValue
+                .split("-")
+                .map(Number);
+
+
+        const localDate =
+            new Date(
+                year,
+                month - 1,
+                day
+            );
+
+
+        return Number.isNaN(
+            localDate.getTime()
+        )
+            ? null
+            : localDate;
+
+    }
+
+
+    const date =
+        new Date(dateValue);
+
+
+    return Number.isNaN(
+        date.getTime()
+    )
+        ? null
+        : date;
+
+}
+
+
+// ============================================================
+// CREATE LOCAL DATE FROM INPUT VALUE
+// ============================================================
+
+function createCashInputDate(value) {
+
+    if (!value) {
+
+        return null;
+
+    }
+
+
+    const [
+        year,
+        month,
+        day
+    ] =
+        value
+            .split("-")
+            .map(Number);
+
+
+    const date =
+        new Date(
+            year,
+            month - 1,
+            day
+        );
+
+
+    return Number.isNaN(
+        date.getTime()
+    )
+        ? null
+        : date;
+
+}
+
+
+// ============================================================
+// GET CASH DATE RANGE
+// ============================================================
+
+function getCashDateRange() {
+
+    const period =
+        cashPeriodFilter?.value ||
+        "thisMonth";
+
+
+    const today =
+        startOfDay(
+            new Date()
+        );
+
+
+    const tomorrow =
+        new Date(today);
+
+
+    tomorrow.setDate(
+        tomorrow.getDate() + 1
+    );
+
+
+    if (period === "today") {
+
+        return {
+
+            start:
+                today,
+
+            end:
+                tomorrow
+
+        };
+
+    }
+
+
+    if (period === "yesterday") {
+
+        const start =
+            new Date(today);
+
+
+        start.setDate(
+            start.getDate() - 1
+        );
+
+
+        return {
+
+            start,
+
+            end:
+                today
+
+        };
+
+    }
+
+
+    if (period === "7days") {
+
+        const start =
+            new Date(today);
+
+
+        start.setDate(
+            start.getDate() - 6
+        );
+
+
+        return {
+
+            start,
+
+            end:
+                tomorrow
+
+        };
+
+    }
+
+
+    if (period === "thisMonth") {
+
+        const start =
+            new Date(
+                today.getFullYear(),
+                today.getMonth(),
+                1
+            );
+
+
+        return {
+
+            start,
+
+            end:
+                tomorrow
+
+        };
+
+    }
+
+
+    if (period === "previousMonth") {
+
+        const start =
+            new Date(
+                today.getFullYear(),
+                today.getMonth() - 1,
+                1
+            );
+
+
+        const end =
+            new Date(
+                today.getFullYear(),
+                today.getMonth(),
+                1
+            );
+
+
+        return {
+
+            start,
+
+            end
+
+        };
+
+    }
+
+
+    if (period === "custom") {
+
+        const start =
+            createCashInputDate(
+                cashStartDate?.value
+            );
+
+
+        const selectedEnd =
+            createCashInputDate(
+                cashEndDate?.value
+            );
+
+
+        if (!start || !selectedEnd) {
+
+            return null;
+
+        }
+
+
+        const end =
+            new Date(
+                selectedEnd
+            );
+
+
+        end.setDate(
+            end.getDate() + 1
+        );
+
+
+        if (start >= end) {
+
+            return null;
+
+        }
+
+
+        return {
+
+            start,
+
+            end
+
+        };
+
+    }
+
+
+    return null;
+
+}
+
+
+function getDashboardExpensesDateRange() {
+    const period =
+        document.getElementById("dashboardExpensesPeriodFilter")?.value
+        || "thisMonth";
+
+    const today = new Date();
+
+    today.setHours(0, 0, 0, 0);
+
+    const start = new Date(today);
+    const end = new Date(today);
+
+    // End date is exclusive.
+    end.setDate(end.getDate() + 1);
+
+    switch (period) {
+
+        case "today":
+            break;
+
+        case "yesterday":
+            start.setDate(start.getDate() - 1);
+            end.setDate(end.getDate() - 1);
+            break;
+
+        case "7days":
+            start.setDate(start.getDate() - 6);
+            break;
+
+        case "previousMonth":
+            start.setDate(1);
+            start.setMonth(start.getMonth() - 1);
+
+            end.setDate(1);
+            break;
+
+        case "custom": {
+            const startValue =
+                document.getElementById("dashboardExpensesStartDate")?.value;
+
+            const endValue =
+                document.getElementById("dashboardExpensesEndDate")?.value;
+
+            if (!startValue || !endValue) {
+                return null;
+            }
+
+            const customStart = parseCashDate(startValue);
+            const customEnd = parseCashDate(endValue);
+
+            if (
+                !customStart ||
+                !customEnd ||
+                customEnd < customStart
+            ) {
+                return null;
+            }
+
+            customStart.setHours(0, 0, 0, 0);
+            customEnd.setHours(0, 0, 0, 0);
+            customEnd.setDate(customEnd.getDate() + 1);
+
+            return {
+                start: customStart,
+                end: customEnd
+            };
+        }
+
+        case "thisMonth":
+        default:
+            start.setDate(1);
+            break;
+    }
+
+    return {
+        start,
+        end
+    };
+}
+
+
+// ============================================================
+// FILTER CASH INVOICES
+// ============================================================
+
+function getCashFilteredInvoices(invoices) {
+
+    const safeInvoices =
+        Array.isArray(invoices)
+            ? invoices
+            : [];
+
+
+    const range =
+        getCashDateRange();
+
+
+    if (!range) {
+
+        return [];
+
+    }
+
+
+    return safeInvoices.filter(
+        invoice => {
+
+            const invoiceDate =
+                parseCashDate(
+                    invoice?.date
+                );
+
+
+            if (!invoiceDate) {
+
+                return false;
+
+            }
+
+
+            return (
+                invoiceDate >= range.start &&
+                invoiceDate < range.end
+            );
+
+        }
+    );
+
+}
+
+
+// ============================================================
+// FILTER EXPENSES
+// ============================================================
+//
+// Uses the exact same date range as cash.
+//
+// The function supports common expense date fields so it works
+// with the existing expense records without changing their
+// structure.
+// ============================================================
+
+function getCashFilteredExpenses(expenses) {
+
+    const safeExpenses =
+        Array.isArray(expenses)
+            ? expenses
+            : [];
+
+
+    const range =
+        getCashDateRange();
+
+
+    if (!range) {
+
+        return [];
+
+    }
+
+
+    return safeExpenses.filter(
+        expense => {
+
+            const expenseDate =
+                parseCashDate(
+                    expense?.date ??
+                    expense?.expenseDate ??
+                    expense?.createdAt
+                );
+
+
+            if (!expenseDate) {
+
+                return false;
+
+            }
+
+
+            return (
+                expenseDate >= range.start &&
+                expenseDate < range.end
+            );
+
+        }
+    );
+
+}
+
+
+// ============================================================
+// CALCULATE CASH RECEIVED
+// ============================================================
+
+function calculateCashReceived(invoices) {
+
+    const safeInvoices =
+        Array.isArray(invoices)
+            ? invoices
+            : [];
+
+
+    return safeInvoices.reduce(
+        (
+            total,
+            invoice
+        ) => {
+
+            return (
+                total +
+                getInvoiceCashValue(
+                    invoice
+                )
+            );
+
+        },
+        0
+    );
+
+}
+
+
+// ============================================================
+// CALCULATE TOTAL EXPENSES
+// ============================================================
+//
+// Supports the common amount fields used by expense records.
+// Primary field is amount.
+// ============================================================
+
+function calculateTotalExpenses(expenses) {
+
+    const safeExpenses =
+        Array.isArray(expenses)
+            ? expenses
+            : [];
+
+
+    return safeExpenses.reduce(
+        (
+            total,
+            expense
+        ) => {
+
+            const amount =
+                Number(
+                    expense?.amount ??
+                    expense?.totalAmount ??
+                    expense?.expenseAmount ??
+                    0
+                );
+
+
+            if (
+                !Number.isFinite(
+                    amount
+                )
+            ) {
+
+                return total;
+
+            }
+
+
+            return (
+                total +
+                amount
+            );
+
+        },
+        0
+    );
+
+}
+
+function updateDashboardTotalExpenses() {
+    const totalElement =
+        document.getElementById("dashboardTotalExpenses");
+
+    const periodLabelElement =
+        document.getElementById("dashboardExpensesPeriodLabel");
+
+    if (!totalElement) return;
+
+    const range = getDashboardExpensesDateRange();
+
+    if (!range) {
+        totalElement.textContent = "PKR 0";
+
+        if (periodLabelElement) {
+            periodLabelElement.textContent =
+                "Select a valid date range";
+        }
+
+        return;
+    }
+
+    const filteredExpenses = dashboardExpenses.filter(expense => {
+        const expenseDate = parseCashDate(
+            expense.date || expense.createdAt
+        );
+
+        if (!expenseDate) return false;
+
+        return (
+            expenseDate >= range.start &&
+            expenseDate < range.end
+        );
+    });
+
+    const total = calculateTotalExpenses(filteredExpenses);
+
+    totalElement.textContent =
+        `PKR ${total.toLocaleString("en-PK")}`;
+
+    if (periodLabelElement) {
+        const period =
+            document.getElementById(
+                "dashboardExpensesPeriodFilter"
+            )?.value || "thisMonth";
+
+        const labels = {
+            thisMonth: "This month",
+            today: "Today",
+            yesterday: "Yesterday",
+            "7days": "Last 7 days",
+            previousMonth: "Previous month",
+            custom: "Custom date range"
+        };
+
+        periodLabelElement.textContent =
+            labels[period] || "Selected period";
+    }
+}
+
+
+function updateDashboardOutstandingBalances() {
+
+    // ------------------------------------
+    // SALESMEN OUTSTANDING
+    // ------------------------------------
+
+    const salesmenOutstandingElement =
+        document.getElementById("dashboardSalesmenOutstanding");
+
+    const salesmenCountElement =
+        document.getElementById("dashboardSalesmenOutstandingCount");
+
+    const salesmenWithBalance = dashboardSalesmen.filter(salesman => {
+        return Number(salesman.outstandingBalance) !== 0;
+    });
+
+    const totalSalesmenOutstanding =
+        dashboardSalesmen.reduce((total, salesman) => {
+            return total + (Number(salesman.outstandingBalance) || 0);
+        }, 0);
+
+    if (salesmenOutstandingElement) {
+        salesmenOutstandingElement.textContent =
+            `PKR ${totalSalesmenOutstanding.toLocaleString("en-PK")}`;
+    }
+
+    if (salesmenCountElement) {
+        salesmenCountElement.textContent =
+            `${salesmenWithBalance.length} salesmen with balance`;
+    }
+
+
+    // ------------------------------------
+    // SUPPLIERS OUTSTANDING
+    // ------------------------------------
+
+    const suppliersOutstandingElement =
+        document.getElementById("dashboardSuppliersOutstanding");
+
+    const suppliersCountElement =
+        document.getElementById("dashboardSuppliersOutstandingCount");
+
+    const suppliersWithBalance = dashboardSuppliers.filter(supplier => {
+        return Number(supplier.outstandingBalance) !== 0;
+    });
+
+    const totalSuppliersOutstanding =
+        dashboardSuppliers.reduce((total, supplier) => {
+            return total + (Number(supplier.outstandingBalance) || 0);
+        }, 0);
+
+    if (suppliersOutstandingElement) {
+        suppliersOutstandingElement.textContent =
+            `PKR ${totalSuppliersOutstanding.toLocaleString("en-PK")}`;
+    }
+
+    if (suppliersCountElement) {
+        suppliersCountElement.textContent =
+            `${suppliersWithBalance.length} suppliers with balance`;
+    }
+}
+
+
+// ============================================================
+// UPDATE DASHBOARD NET CASH
+// ============================================================
+//
+// Formula:
+//
+// Net Cash
+// = Cash Received - Expenses
+//
+// Both use the selected cash period.
+// ============================================================
+
+function updateDashboardCashReceived() {
+
+    const filteredInvoices =
+        getCashFilteredInvoices(
+            dashboardAllInvoices
+        );
+
+
+    const filteredExpenses =
+        getCashFilteredExpenses(
+            dashboardExpenses
+        );
+
+
+    const cashReceived =
+        calculateCashReceived(
+            filteredInvoices
+        );
+
+
+    const totalExpenses =
+        calculateTotalExpenses(
+            filteredExpenses
+        );
+
+
+    const netCash =
+        cashReceived -
+        totalExpenses;
+
+
+    console.log(
+        "Dashboard cash period:",
+        cashPeriodFilter?.value ||
+        "thisMonth"
+    );
+
+
+    console.log(
+        "Cash filtered invoices:",
+        filteredInvoices
+    );
+
+
+    console.log(
+        "Cash received:",
+        cashReceived
+    );
+
+
+    console.log(
+        "Cash filtered expenses:",
+        filteredExpenses
+    );
+
+
+    console.log(
+        "Total expenses:",
+        totalExpenses
+    );
+
+
+    console.log(
+        "Dashboard net cash:",
+        netCash
+    );
+
+
+    renderCashReceived(
+        netCash
+    );
+
+}
+
+
+// ============================================================
+// INITIALIZE CASH FILTER
+// ============================================================
+
+function initializeCashFilter() {
+
+    if (!cashPeriodFilter) {
+
+        console.warn(
+            "Cash period filter not found."
+        );
+
+        return;
+
+    }
+
+
+    // ==========================================================
+    // DEFAULT FILTER
+    // ==========================================================
+
+    if (!cashPeriodFilter.value) {
+
+        cashPeriodFilter.value =
+            "today";
+
+    }
+
+
+    // ==========================================================
+    // CUSTOM RANGE VISIBILITY
+    // ==========================================================
+
+    const updateCustomRangeVisibility =
+        () => {
+
+            const isCustom =
+                cashPeriodFilter.value ===
+                "custom";
+
+
+            if (cashCustomRange) {
+
+                cashCustomRange.style.display =
+                    isCustom
+                        ? "block"
+                        : "none";
+
+            }
+
+        };
+
+
+    updateCustomRangeVisibility();
+
+
+    // ==========================================================
+    // PERIOD CHANGE
+    // ==========================================================
+
+    cashPeriodFilter.addEventListener(
+        "change",
+        () => {
+
+            updateCustomRangeVisibility();
+
+
+            if (
+                cashPeriodFilter.value !==
+                "custom"
+            ) {
+
+                updateDashboardCashReceived();
+
+                return;
+
+            }
+
+
+            if (
+                cashStartDate?.value &&
+                cashEndDate?.value
+            ) {
+
+                updateDashboardCashReceived();
+
+            }
+            else {
+
+                renderCashReceived(0);
+
+            }
+
+        }
+    );
+
+
+    // ==========================================================
+    // CUSTOM START DATE
+    // ==========================================================
+
+    cashStartDate
+        ?.addEventListener(
+            "change",
+            () => {
+
+                if (
+                    cashPeriodFilter.value !==
+                    "custom"
+                ) {
+
+                    return;
+
+                }
+
+
+                if (
+                    !cashStartDate.value ||
+                    !cashEndDate?.value
+                ) {
+
+                    return;
+
+                }
+
+
+                updateDashboardCashReceived();
+
+            }
+        );
+
+
+    // ==========================================================
+    // CUSTOM END DATE
+    // ==========================================================
+
+    cashEndDate
+        ?.addEventListener(
+            "change",
+            () => {
+
+                if (
+                    cashPeriodFilter.value !==
+                    "custom"
+                ) {
+
+                    return;
+
+                }
+
+
+                if (
+                    !cashStartDate?.value ||
+                    !cashEndDate.value
+                ) {
+
+                    return;
+
+                }
+
+
+                updateDashboardCashReceived();
+
+            }
+        );
+
+}
+
+
+function initializeDashboardExpensesFilter() {
+
+    const periodFilter =
+        document.getElementById("dashboardExpensesPeriodFilter");
+
+    const customRange =
+        document.getElementById("dashboardExpensesCustomRange");
+
+    const startDate =
+        document.getElementById("dashboardExpensesStartDate");
+
+    const endDate =
+        document.getElementById("dashboardExpensesEndDate");
+
+    if (!periodFilter) return;
+
+    function updateExpenseFilter() {
+
+        const isCustom =
+            periodFilter.value === "custom";
+
+        if (customRange) {
+            customRange.style.display =
+                isCustom ? "flex" : "none";
+        }
+
+        updateDashboardTotalExpenses();
+    }
+
+    periodFilter.addEventListener("change", updateExpenseFilter);
+
+    startDate?.addEventListener("change", () => {
+        updateDashboardTotalExpenses();
+    });
+
+    endDate?.addEventListener("change", () => {
+        updateDashboardTotalExpenses();
+    });
+
+    updateExpenseFilter();
+}
+
+
+// ============================================================
+// RENDER NET CASH
+// ============================================================
+
+function renderCashReceived(cash) {
+
+    if (!cashReceivedElement) {
+
+        return;
+
+    }
+
+
+    cashReceivedElement.textContent =
+        `PKR ${formatMoney(cash)}`;
+
+}
+
+
+// ============================================================
 // STOCK OVERVIEW DATA
 // ============================================================
 
-function buildStockOverview(
-    products
-) {
+function buildStockOverview(products) {
 
     const safeProducts =
-        Array.isArray(
-            products
-        )
+        Array.isArray(products)
             ? products
             : [];
 
@@ -1007,26 +2277,19 @@ function buildRecentInvoices(
 ) {
 
     const safeInvoices =
-        Array.isArray(
-            invoices
-        )
+        Array.isArray(invoices)
             ? invoices
             : [];
 
 
     const safeSalesmen =
-        Array.isArray(
-            salesmen
-        )
+        Array.isArray(salesmen)
             ? salesmen
             : [];
 
 
     return safeInvoices
-        .slice(
-            0,
-            5
-        )
+        .slice(0, 5)
         .map(
             invoice => {
 
@@ -1046,8 +2309,7 @@ function buildRecentInvoices(
 
                     invoiceNo:
                         `INV-${
-                            invoice?.id ??
-                            "-"
+                            invoice?.id ?? "-"
                         }`,
 
                     salesman:
@@ -1077,16 +2339,6 @@ function buildRecentInvoices(
 // ============================================================
 // TOP SALESMEN DATA
 // ============================================================
-//
-// Ranking source:
-// salesman invoices in IndexedDB.
-//
-// Ranking:
-// 1. Total sales value
-// 2. Net units issued
-// 3. Salesman name
-//
-// ============================================================
 
 function buildTopSalesmen(
     invoices,
@@ -1094,24 +2346,17 @@ function buildTopSalesmen(
 ) {
 
     const safeInvoices =
-        Array.isArray(
-            invoices
-        )
+        Array.isArray(invoices)
             ? invoices
             : [];
 
 
     const safeSalesmen =
-        Array.isArray(
-            salesmen
-        )
+        Array.isArray(salesmen)
             ? salesmen
             : [];
 
 
-    /*
-     * Master salesman lookup.
-     */
     const salesmanMap =
         new Map();
 
@@ -1130,9 +2375,7 @@ function buildTopSalesmen(
             ) {
 
                 salesmanMap.set(
-                    String(
-                        id
-                    ),
+                    String(id),
                     salesman
                 );
 
@@ -1142,9 +2385,6 @@ function buildTopSalesmen(
     );
 
 
-    /*
-     * Aggregate invoice performance.
-     */
     const totals =
         new Map();
 
@@ -1177,24 +2417,15 @@ function buildTopSalesmen(
                     ).trim();
 
 
-                /*
-                 * Prefer partyId.
-                 * Fall back to name for legacy invoices.
-                 */
                 const key =
                     partyId !== null &&
                     partyId !== undefined
-                        ? `id:${String(
-                            partyId
-                        )}`
-                        : `name:${fallbackName
-                            .toLowerCase()}`;
+                        ? `id:${String(partyId)}`
+                        : `name:${fallbackName.toLowerCase()}`;
 
 
                 if (
-                    !totals.has(
-                        key
-                    )
+                    !totals.has(key)
                 ) {
 
                     totals.set(
@@ -1224,30 +2455,19 @@ function buildTopSalesmen(
 
 
                 const performance =
-                    totals.get(
-                        key
-                    );
+                    totals.get(key);
 
 
-                /*
-                 * Sales value
-                 */
                 performance.total +=
                     getInvoiceSalesValue(
                         invoice
                     );
 
 
-                /*
-                 * Number of salesman invoices
-                 */
                 performance.invoiceCount +=
                     1;
 
 
-                /*
-                 * Net units after returns
-                 */
                 performance.unitsIssued +=
                     getInvoiceNetUnits(
                         invoice
@@ -1257,9 +2477,6 @@ function buildTopSalesmen(
         );
 
 
-    /*
-     * Convert Map to array.
-     */
     const entries =
         Array.from(
             totals.values()
@@ -1309,9 +2526,6 @@ function buildTopSalesmen(
                 b
             ) => {
 
-                /*
-                 * Highest sales value first.
-                 */
                 if (
                     b.total !==
                     a.total
@@ -1325,10 +2539,6 @@ function buildTopSalesmen(
                 }
 
 
-                /*
-                 * If sales are equal,
-                 * highest units first.
-                 */
                 if (
                     b.unitsIssued !==
                     a.unitsIssued
@@ -1342,25 +2552,15 @@ function buildTopSalesmen(
                 }
 
 
-                /*
-                 * Final deterministic tie-breaker.
-                 */
                 return a.name.localeCompare(
                     b.name
                 );
 
             }
         )
-        .slice(
-            0,
-            5
-        );
+        .slice(0, 5);
 
 
-    /*
-     * Highest performer is the basis
-     * for the progress bars.
-     */
     const highestTotal =
         entries[0]?.total ||
         0;
@@ -1407,9 +2607,7 @@ function buildTopSalesmen(
 // RENDER STATS
 // ============================================================
 
-function renderStats(
-    stats
-) {
+function renderStats(stats) {
 
     if (!stats) {
 
@@ -1474,9 +2672,7 @@ function renderStats(
 // RENDER STOCK
 // ============================================================
 
-function renderStockOverview(
-    products
-) {
+function renderStockOverview(products) {
 
     if (!stockTableBody) {
 
@@ -1491,8 +2687,7 @@ function renderStockOverview(
 
     if (
         !products ||
-        products.length ===
-        0
+        products.length === 0
     ) {
 
         stockTableBody.innerHTML = `
@@ -1516,17 +2711,12 @@ function renderStockOverview(
 
 
     products
-        .slice(
-            0,
-            5
-        )
+        .slice(0, 5)
         .forEach(
             product => {
 
                 const row =
-                    document.createElement(
-                        "tr"
-                    );
+                    document.createElement("tr");
 
 
                 row.innerHTML = `
@@ -1564,9 +2754,7 @@ function renderStockOverview(
                 `;
 
 
-                stockTableBody.appendChild(
-                    row
-                );
+                stockTableBody.appendChild(row);
 
             }
         );
@@ -1578,9 +2766,7 @@ function renderStockOverview(
 // RENDER RECENT INVOICES
 // ============================================================
 
-function renderRecentInvoices(
-    invoices
-) {
+function renderRecentInvoices(invoices) {
 
     if (!invoiceTableBody) {
 
@@ -1595,8 +2781,7 @@ function renderRecentInvoices(
 
     if (
         !invoices ||
-        invoices.length ===
-        0
+        invoices.length === 0
     ) {
 
         invoiceTableBody.innerHTML = `
@@ -1623,9 +2808,7 @@ function renderRecentInvoices(
         invoice => {
 
             const row =
-                document.createElement(
-                    "tr"
-                );
+                document.createElement("tr");
 
 
             row.innerHTML = `
@@ -1658,14 +2841,10 @@ function renderRecentInvoices(
                     )}
                 </td>
 
-             
-
             `;
 
 
-            invoiceTableBody.appendChild(
-                row
-            );
+            invoiceTableBody.appendChild(row);
 
         }
     );
@@ -1677,9 +2856,7 @@ function renderRecentInvoices(
 // RENDER TOP SALESMEN
 // ============================================================
 
-function renderTopSalesmen(
-    salesmen
-) {
+function renderTopSalesmen(salesmen) {
 
     if (!salesmenList) {
 
@@ -1697,11 +2874,8 @@ function renderTopSalesmen(
 
 
     if (
-        !Array.isArray(
-            salesmen
-        ) ||
-        salesmen.length ===
-        0
+        !Array.isArray(salesmen) ||
+        salesmen.length === 0
     ) {
 
         salesmenList.innerHTML = `
@@ -1753,17 +2927,10 @@ function renderTopSalesmen(
 
 
             const initials =
-                String(
-                    name
-                )
+                String(name)
                     .trim()
-                    .split(
-                        /\s+/
-                    )
-                    .slice(
-                        0,
-                        2
-                    )
+                    .split(/\s+/)
+                    .slice(0, 2)
                     .map(
                         part =>
                             part
@@ -1808,25 +2975,19 @@ function renderTopSalesmen(
                 "";
 
 
-            if (
-                rank === 1
-            ) {
+            if (rank === 1) {
 
                 rankClass =
                     "top-salesman-gold";
 
             }
-            else if (
-                rank === 2
-            ) {
+            else if (rank === 2) {
 
                 rankClass =
                     "top-salesman-silver";
 
             }
-            else if (
-                rank === 3
-            ) {
+            else if (rank === 3) {
 
                 rankClass =
                     "top-salesman-bronze";
@@ -1835,9 +2996,7 @@ function renderTopSalesmen(
 
 
             const row =
-                document.createElement(
-                    "div"
-                );
+                document.createElement("div");
 
 
             row.className =
@@ -1855,7 +3014,6 @@ function renderTopSalesmen(
                     ${rank}
                 </div>
 
-
                 <div
                     class="top-salesman-avatar"
                 >
@@ -1863,7 +3021,6 @@ function renderTopSalesmen(
                         initials
                     )}
                 </div>
-
 
                 <div
                     class="top-salesman-main"
@@ -1881,7 +3038,6 @@ function renderTopSalesmen(
                             )}
                         </div>
 
-
                         <div
                             class="top-salesman-value"
                         >
@@ -1892,7 +3048,6 @@ function renderTopSalesmen(
                         </div>
 
                     </div>
-
 
                     <div
                         class="top-salesman-meta"
@@ -1911,7 +3066,6 @@ function renderTopSalesmen(
 
                         </span>
 
-
                         <span>
 
                             <i
@@ -1926,7 +3080,6 @@ function renderTopSalesmen(
                         </span>
 
                     </div>
-
 
                     <div
                         class="top-salesman-progress"
@@ -1946,9 +3099,7 @@ function renderTopSalesmen(
             `;
 
 
-            salesmenList.appendChild(
-                row
-            );
+            salesmenList.appendChild(row);
 
         }
     );
@@ -1960,9 +3111,7 @@ function renderTopSalesmen(
 // SALES ANALYTICS
 // ============================================================
 
-function renderSalesAnalytics(
-    period
-) {
+function renderSalesAnalytics(period) {
 
     activeAnalyticsPeriod =
         period;
@@ -1990,9 +3139,7 @@ function renderSalesAnalytics(
 // ANALYTICS PERIOD DATA
 // ============================================================
 
-function getAnalyticsPeriodData(
-    period
-) {
+function getAnalyticsPeriodData(period) {
 
     if (
         period ===
@@ -2012,14 +3159,6 @@ function getAnalyticsPeriodData(
 // ============================================================
 // WEEKLY ANALYTICS
 // ============================================================
-//
-// Current period:
-// last 7 calendar days.
-//
-// Previous period:
-// 7 calendar days immediately before that.
-//
-// ============================================================
 
 function buildWeeklyAnalytics() {
 
@@ -2030,38 +3169,29 @@ function buildWeeklyAnalytics() {
 
 
     const currentStart =
-        new Date(
-            today
-        );
+        new Date(today);
 
 
     currentStart.setDate(
-        currentStart.getDate() -
-        6
+        currentStart.getDate() - 6
     );
 
 
     const previousStart =
-        new Date(
-            currentStart
-        );
+        new Date(currentStart);
 
 
     previousStart.setDate(
-        previousStart.getDate() -
-        7
+        previousStart.getDate() - 7
     );
 
 
     const previousEnd =
-        new Date(
-            currentStart
-        );
+        new Date(currentStart);
 
 
     previousEnd.setDate(
-        previousEnd.getDate() -
-        1
+        previousEnd.getDate() - 1
     );
 
 
@@ -2077,26 +3207,20 @@ function buildWeeklyAnalytics() {
     ) {
 
         const currentDate =
-            new Date(
-                currentStart
-            );
+            new Date(currentStart);
 
 
         currentDate.setDate(
-            currentDate.getDate() +
-            i
+            currentDate.getDate() + i
         );
 
 
         const previousDate =
-            new Date(
-                previousStart
-            );
+            new Date(previousStart);
 
 
         previousDate.setDate(
-            previousDate.getDate() +
-            i
+            previousDate.getDate() + i
         );
 
 
@@ -2220,17 +3344,6 @@ function buildWeeklyAnalytics() {
 // ============================================================
 // MONTHLY ANALYTICS
 // ============================================================
-//
-// Current period:
-// current calendar month.
-//
-// Previous period:
-// previous calendar month.
-//
-// Chart:
-// last 6 months.
-//
-// ============================================================
 
 function buildMonthlyAnalytics() {
 
@@ -2249,8 +3362,7 @@ function buildMonthlyAnalytics() {
     const previousMonthStart =
         new Date(
             now.getFullYear(),
-            now.getMonth() -
-            1,
+            now.getMonth() - 1,
             1
         );
 
@@ -2258,8 +3370,7 @@ function buildMonthlyAnalytics() {
     const nextMonthStart =
         new Date(
             now.getFullYear(),
-            now.getMonth() +
-            1,
+            now.getMonth() + 1,
             1
         );
 
@@ -2290,8 +3401,7 @@ function buildMonthlyAnalytics() {
         const start =
             new Date(
                 now.getFullYear(),
-                now.getMonth() -
-                i,
+                now.getMonth() - i,
                 1
             );
 
@@ -2299,9 +3409,7 @@ function buildMonthlyAnalytics() {
         const end =
             new Date(
                 now.getFullYear(),
-                now.getMonth() -
-                i +
-                1,
+                now.getMonth() - i + 1,
                 1
             );
 
@@ -2371,9 +3479,7 @@ function buildMonthlyAnalytics() {
 // START OF DAY
 // ============================================================
 
-function startOfDay(
-    date
-) {
+function startOfDay(date) {
 
     return new Date(
         date.getFullYear(),
@@ -2388,25 +3494,18 @@ function startOfDay(
 // GET SALES FOR DATE
 // ============================================================
 
-function getSalesForDate(
-    date
-) {
+function getSalesForDate(date) {
 
     const start =
-        startOfDay(
-            date
-        );
+        startOfDay(date);
 
 
     const end =
-        new Date(
-            start
-        );
+        new Date(start);
 
 
     end.setDate(
-        end.getDate() +
-        1
+        end.getDate() + 1
     );
 
 
@@ -2478,9 +3577,7 @@ function getSalesBetween(
 // ANALYTICS SUMMARY
 // ============================================================
 
-function updateAnalyticsSummary(
-    data
-) {
+function updateAnalyticsSummary(data) {
 
     const currentElement =
         document.getElementById(
@@ -2570,9 +3667,7 @@ function updateAnalyticsSummary(
         0;
 
 
-    if (
-        previous > 0
-    ) {
+    if (previous > 0) {
 
         growth =
             (
@@ -2585,9 +3680,7 @@ function updateAnalyticsSummary(
             100;
 
     }
-    else if (
-        current > 0
-    ) {
+    else if (current > 0) {
 
         growth =
             100;
@@ -2609,9 +3702,7 @@ function updateAnalyticsSummary(
             "analytics-mini-growth";
 
 
-        if (
-            growth > 0
-        ) {
+        if (growth > 0) {
 
             growthLabel.classList.add(
                 "growth-positive"
@@ -2622,9 +3713,7 @@ function updateAnalyticsSummary(
                 "Growing vs previous period";
 
         }
-        else if (
-            growth < 0
-        ) {
+        else if (growth < 0) {
 
             growthLabel.classList.add(
                 "growth-negative"
@@ -2656,9 +3745,7 @@ function updateAnalyticsSummary(
 // BUILD SVG CHART
 // ============================================================
 
-function renderSalesChart(
-    data
-) {
+function renderSalesChart(data) {
 
     const svg =
         document.getElementById(
@@ -2685,8 +3772,7 @@ function renderSalesChart(
 
     if (
         !data.points ||
-        data.points.length ===
-        0
+        data.points.length === 0
     ) {
 
         svg.style.display =
@@ -2788,9 +3874,7 @@ function renderSalesChart(
     // ========================================================
 
     const gridGroup =
-        svgElement(
-            "g"
-        );
+        svgElement("g");
 
 
     for (
@@ -2834,9 +3918,7 @@ function renderSalesChart(
             );
 
 
-        gridGroup.appendChild(
-            line
-        );
+        gridGroup.appendChild(line);
 
 
         const value =
@@ -2853,12 +3935,10 @@ function renderSalesChart(
                 "text",
                 {
                     x:
-                        padding.left -
-                        10,
+                        padding.left - 10,
 
                     y:
-                        y +
-                        4,
+                        y + 4,
 
                     "text-anchor":
                         "end",
@@ -2878,16 +3958,12 @@ function renderSalesChart(
             );
 
 
-        gridGroup.appendChild(
-            label
-        );
+        gridGroup.appendChild(label);
 
     }
 
 
-    svg.appendChild(
-        gridGroup
-    );
+    svg.appendChild(gridGroup);
 
 
     // ========================================================
@@ -2909,8 +3985,7 @@ function renderSalesChart(
                             : (
                                 index /
                                 (
-                                    data.points.length -
-                                    1
+                                    data.points.length - 1
                                 )
                             ) *
                             chartWidth
@@ -2972,8 +4047,7 @@ function renderSalesChart(
 
     const lastPoint =
         points[
-            points.length -
-            1
+            points.length - 1
         ];
 
 
@@ -2995,9 +4069,7 @@ function renderSalesChart(
 
 
     const defs =
-        svgElement(
-            "defs"
-        );
+        svgElement("defs");
 
 
     const gradient =
@@ -3056,14 +4128,10 @@ function renderSalesChart(
     );
 
 
-    defs.appendChild(
-        gradient
-    );
+    defs.appendChild(gradient);
 
 
-    svg.appendChild(
-        defs
-    );
+    svg.appendChild(defs);
 
 
     svg.appendChild(
@@ -3125,8 +4193,7 @@ function renderSalesChart(
                             point.x,
 
                         y:
-                            height -
-                            14,
+                            height - 14,
 
                         "text-anchor":
                             "middle",
@@ -3144,9 +4211,7 @@ function renderSalesChart(
                 point.label;
 
 
-            svg.appendChild(
-                label
-            );
+            svg.appendChild(label);
 
         }
     );
@@ -3213,9 +4278,7 @@ function renderSalesChart(
             );
 
 
-            svg.appendChild(
-                circle
-            );
+            svg.appendChild(circle);
 
         }
     );
@@ -3225,14 +4288,11 @@ function renderSalesChart(
     // CURRENT VALUE LABEL
     // ========================================================
 
-    if (
-        points.length > 0
-    ) {
+    if (points.length > 0) {
 
         const last =
             points[
-                points.length -
-                1
+                points.length - 1
             ];
 
 
@@ -3245,8 +4305,7 @@ function renderSalesChart(
 
                     y:
                         Math.max(
-                            last.y -
-                            14,
+                            last.y - 14,
                             16
                         ),
 
@@ -3271,9 +4330,7 @@ function renderSalesChart(
             )}`;
 
 
-        svg.appendChild(
-            label
-        );
+        svg.appendChild(label);
 
     }
 
@@ -3325,57 +4382,38 @@ function svgElement(
 // NICE CHART MAXIMUM
 // ============================================================
 
-function getNiceMaximum(
-    value
-) {
+function getNiceMaximum(value) {
 
-    if (
-        value <=
-        1000
-    ) {
+    if (value <= 1000) {
 
         return Math.ceil(
-            value /
-            250
-        ) *
-        250;
+            value / 250
+        ) * 250;
 
     }
 
 
-    if (
-        value <=
-        10000
-    ) {
+    if (value <= 10000) {
 
         return Math.ceil(
-            value /
-            1000
-        ) *
-        1000;
+            value / 1000
+        ) * 1000;
 
     }
 
 
-    if (
-        value <=
-        100000
-    ) {
+    if (value <= 100000) {
 
         return Math.ceil(
-            value /
-            10000
-        ) *
-        10000;
+            value / 10000
+        ) * 10000;
 
     }
 
 
     return Math.ceil(
-        value /
-        100000
-    ) *
-    100000;
+        value / 100000
+    ) * 100000;
 
 }
 
@@ -3419,9 +4457,7 @@ function showChartTooltip(
     `;
 
 
-    tooltip.classList.add(
-        "show"
-    );
+    tooltip.classList.add("show");
 
 
     tooltip.style.left =
@@ -3444,9 +4480,7 @@ function hideChartTooltip() {
 
     if (tooltip) {
 
-        tooltip.classList.remove(
-            "show"
-        );
+        tooltip.classList.remove("show");
 
     }
 
@@ -3458,9 +4492,7 @@ function hideChartTooltip() {
 // ============================================================
 
 document
-    .querySelectorAll(
-        ".period-btn"
-    )
+    .querySelectorAll(".period-btn")
     .forEach(
         button => {
 
@@ -3506,9 +4538,7 @@ document
 // ============================================================
 
 document
-    .getElementById(
-        "viewAllStock"
-    )
+    .getElementById("viewAllStock")
     ?.addEventListener(
         "click",
         () => {
@@ -3525,9 +4555,7 @@ document
 // ============================================================
 
 document
-    .getElementById(
-        "viewAllInvoices"
-    )
+    .getElementById("viewAllInvoices")
     ?.addEventListener(
         "click",
         () => {
@@ -3544,9 +4572,7 @@ document
 // ============================================================
 
 document
-    .getElementById(
-        "viewAllSalesmen"
-    )
+    .getElementById("viewAllSalesmen")
     ?.addEventListener(
         "click",
         () => {
@@ -3587,9 +4613,7 @@ invoiceTableBody
 
 
             if (
-                Number.isFinite(
-                    id
-                )
+                Number.isFinite(id)
             ) {
 
                 window.location.href =
@@ -3749,10 +4773,16 @@ window.addEventListener(
 
 
 // ============================================================
+// CASH FILTER INITIALIZATION
+// ============================================================
+
+initializeCashFilter();
+initializeDashboardExpensesFilter();
+
+// ============================================================
 // START
 // ============================================================
 
 showCurrentDate();
 
 loadDashboard();
-

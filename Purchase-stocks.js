@@ -12,7 +12,7 @@
 // ===========================================================
 
 const API =
-    window.APP_CONFIG.API ;
+    window.APP_CONFIG.API;
 
 
 // ===========================================================
@@ -24,6 +24,8 @@ let suppliers = [];
 let currentSupplierId = null;
 
 let products = [];
+
+let categories = [];
 
 let purchasedItems = [];
 
@@ -324,6 +326,401 @@ async function fetchSuppliers() {
 
 
 // ===========================================================
+// CATEGORIES
+// ===========================================================
+
+async function fetchCategories() {
+
+    // =======================================================
+    // LOAD CACHE FIRST
+    // =======================================================
+
+    try {
+
+        const cachedCategories =
+            await getAllFromOfflineDB(
+                "categories"
+            );
+
+
+        categories =
+            cachedCategories
+                .map(
+                    (category, index) => {
+
+                        if (
+                            typeof category ===
+                            "string"
+                        ) {
+
+                            return {
+
+                                id:
+                                    index + 1,
+
+                                name:
+                                    category
+
+                            };
+
+                        }
+
+
+                        return {
+
+                            id:
+                                Number(
+                                    category.id ??
+                                    category.category_id ??
+                                    index + 1
+                                ),
+
+                            name:
+                                category.name ??
+                                category.categoryName ??
+                                category.category_name ??
+                                category.category ??
+                                ""
+
+                        };
+
+                    }
+                )
+                .filter(
+                    category =>
+                        category.name
+                );
+
+
+        console.log(
+            "Categories from IndexedDB:",
+            categories
+        );
+
+
+        renderCategoryDropdown();
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Category cache load failed:",
+            error
+        );
+
+    }
+
+
+    // =======================================================
+    // OFFLINE
+    // =======================================================
+
+    if (
+        !navigator.onLine
+    ) {
+
+        console.log(
+            "Offline. Using cached categories."
+        );
+
+        return;
+
+    }
+
+
+    // =======================================================
+    // FETCH FRESH CATEGORIES
+    // =======================================================
+
+    try {
+
+        const res =
+            await fetch(
+                `${API}/categories`,
+                {
+                    credentials: "include"
+                }
+            );
+
+
+        if (
+            res.status === 401
+        ) {
+
+            window.location.href =
+                "login.html";
+
+            return;
+
+        }
+
+
+        if (!res.ok) {
+
+            throw new Error(
+                "Failed to load categories"
+            );
+
+        }
+
+
+        const data =
+            await res.json();
+
+
+        console.log(
+            "Categories API:",
+            data
+        );
+
+
+        const freshCategories =
+            Array.isArray(data)
+                ? data
+                : Array.isArray(data.data)
+                    ? data.data
+                    : Array.isArray(data.categories)
+                        ? data.categories
+                        : [];
+
+
+        // ===================================================
+        // CACHE RAW CATEGORY OBJECTS
+        // ===================================================
+
+        await clearOfflineStore(
+            "categories"
+        );
+
+
+        await saveManyToOfflineDB(
+            "categories",
+            freshCategories
+        );
+
+
+        // ===================================================
+        // NORMALIZE FOR THIS PAGE
+        // ===================================================
+
+        categories =
+            freshCategories
+                .map(
+                    (category, index) => {
+
+                        if (
+                            typeof category ===
+                            "string"
+                        ) {
+
+                            return {
+
+                                id:
+                                    index + 1,
+
+                                name:
+                                    category
+
+                            };
+
+                        }
+
+
+                        return {
+
+                            id:
+                                Number(
+                                    category.id ??
+                                    category.category_id ??
+                                    index + 1
+                                ),
+
+                            name:
+                                category.name ??
+                                category.categoryName ??
+                                category.category_name ??
+                                category.category ??
+                                ""
+
+                        };
+
+                    }
+                )
+                .filter(
+                    category =>
+                        category.name
+                );
+
+
+        console.log(
+            "Fresh categories:",
+            categories
+        );
+
+
+        renderCategoryDropdown();
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Failed to load fresh categories:",
+            error
+        );
+
+        // Cached categories remain available.
+    }
+
+}
+
+
+// ===========================================================
+// RENDER CATEGORY DROPDOWN
+// ===========================================================
+
+function renderCategoryDropdown() {
+
+    const dropdown =
+        document.getElementById(
+            "categoryFilter"
+        );
+
+
+    if (!dropdown) return;
+
+
+    const currentValue =
+        dropdown.value ||
+        "All Categories";
+
+
+    dropdown.innerHTML = "";
+
+
+    // =======================================================
+    // ALL CATEGORIES
+    // =======================================================
+
+    const allOption =
+        document.createElement(
+            "option"
+        );
+
+
+    allOption.value =
+        "All Categories";
+
+
+    allOption.textContent =
+        "All Categories";
+
+
+    dropdown.appendChild(
+        allOption
+    );
+
+
+    // =======================================================
+    // PREVENT DUPLICATE CATEGORY NAMES
+    // =======================================================
+
+    const seenCategories =
+        new Set();
+
+
+    categories.forEach(
+        category => {
+
+            const categoryName =
+                String(
+                    category.name || ""
+                ).trim();
+
+
+            if (!categoryName) return;
+
+
+            const categoryKey =
+                categoryName.toLowerCase();
+
+
+            if (
+                seenCategories.has(
+                    categoryKey
+                )
+            ) {
+
+                return;
+
+            }
+
+
+            seenCategories.add(
+                categoryKey
+            );
+
+
+            const option =
+                document.createElement(
+                    "option"
+                );
+
+
+            option.value =
+                categoryName;
+
+
+            option.textContent =
+                categoryName;
+
+
+            dropdown.appendChild(
+                option
+            );
+
+        }
+    );
+
+
+    // =======================================================
+    // RESTORE PREVIOUS SELECTION
+    // =======================================================
+
+    const matchingOption =
+        Array.from(
+            dropdown.options
+        )
+        .find(
+            option =>
+                option.value.toLowerCase() ===
+                String(
+                    currentValue
+                ).toLowerCase()
+        );
+
+
+    if (
+        matchingOption
+    ) {
+
+        dropdown.value =
+            matchingOption.value;
+
+    }
+
+    else {
+
+        dropdown.value =
+            "All Categories";
+
+    }
+
+}
+
+
+// ===========================================================
 // PRODUCTS
 // ===========================================================
 
@@ -615,11 +1012,33 @@ async function fetchProducts() {
 
 async function initializePurchaseStockPage() {
 
+    const requiredPermissions = [
+        "invoices:create",
+        "invoices:read",
+        "products:read",
+        "suppliers:read",
+        "categories:read"
+    ];
+
+    if (
+        !FROSTYOPS_ACCESS.hasAllPermissions(
+            requiredPermissions
+        )
+    ) {
+
+        FROSTYOPS_ACCESS.showAccessDenied(
+            "You do not have all the required permissions to purchase stock and create supplier invoices. Please contact your administrator."
+        );
+
+        return;
+
+    }
+
     await Promise.all([
         fetchSuppliers(),
+        fetchCategories(),
         fetchProducts()
     ]);
-
 
     await syncInvoicesToOfflineDB();
 
@@ -637,6 +1056,7 @@ function updateDate() {
 
     const date =
         new Date();
+
 
     const datePill =
         document.getElementById(
@@ -822,6 +1242,13 @@ function setSupplier(id) {
             `${supplier.phone} . ${supplier.address}`;
 
     }
+
+
+    // =======================================================
+    // REFRESH PRODUCT GRID FOR SELECTED SUPPLIER
+    // =======================================================
+
+    renderProductGrid();
 
 
     updateSubtotal();
@@ -1010,15 +1437,82 @@ function renderProductGrid() {
 
 
     const category =
-        categoryInput?.value ||
-        "All Categories";
+        (
+            categoryInput?.value ||
+            "All Categories"
+        )
+        .trim()
+        .toLowerCase();
 
 
     grid.innerHTML = "";
 
 
+    // =======================================================
+    // GET SELECTED SUPPLIER
+    // =======================================================
+
+    const selectedSupplier =
+        suppliers.find(
+            supplier =>
+                Number(
+                    supplier.id
+                ) ===
+                Number(
+                    currentSupplierId
+                )
+        );
+
+
+    const selectedSupplierName =
+        (
+            selectedSupplier?.name ||
+            ""
+        )
+        .trim()
+        .toLowerCase();
+
+
+    // =======================================================
+    // FILTER AND RENDER PRODUCTS
+    // =======================================================
+
     products.forEach(
         product => {
+
+            // -------------------------------------------------
+            // SUPPLIER FILTER
+            // -------------------------------------------------
+
+            if (
+                currentSupplierId &&
+                selectedSupplierName
+            ) {
+
+                const productCompany =
+                    (
+                        product.company ||
+                        ""
+                    )
+                    .trim()
+                    .toLowerCase();
+
+
+                if (
+                    productCompany !==
+                    selectedSupplierName
+                ) {
+
+                    return;
+
+                }
+
+            }
+
+
+            // -------------------------------------------------
+            // SEARCH FILTER
+            // -------------------------------------------------
 
             if (
                 search &&
@@ -1034,12 +1528,32 @@ function renderProductGrid() {
             }
 
 
+            // -------------------------------------------------
+            // CATEGORY FILTER
+            // -------------------------------------------------
+
             if (
-                category !== "All Categories" &&
-                product.category !== category
+                category &&
+                category !== "all categories"
             ) {
 
-                return;
+                const productCategory =
+                    (
+                        product.category ||
+                        ""
+                    )
+                    .trim()
+                    .toLowerCase();
+
+
+                if (
+                    productCategory !==
+                    category
+                ) {
+
+                    return;
+
+                }
 
             }
 
@@ -2179,6 +2693,225 @@ async function applyPurchaseLocally(
 
 
 // ===========================================================
+// PURCHASE INVOICE NUMBER
+// ===========================================================
+//
+// Purchase invoices have their own human-readable sequence:
+//
+// 1
+// 2
+// 3
+// 4
+// ...
+//
+// This is separate from the Issue Stock / salesman sequence.
+//
+// The existing invoice.id remains the internal identifier.
+// ===========================================================
+
+async function getNextPurchaseInvoiceNumber() {
+
+    const allInvoices =
+        await getAllFromOfflineDB(
+            "invoices"
+        );
+
+
+    const purchaseInvoiceNumbers =
+        allInvoices
+            .filter(
+                invoice =>
+                    invoice.type ===
+                    "supplier"
+            )
+            .map(
+                invoice =>
+                    Number(
+                        invoice.invoiceNo
+                    )
+            )
+            .filter(
+                invoiceNo =>
+                    Number.isInteger(
+                        invoiceNo
+                    ) &&
+                    invoiceNo > 0
+            );
+
+
+    if (
+        purchaseInvoiceNumbers.length ===
+        0
+    ) {
+
+        return 1;
+
+    }
+
+
+    return (
+        Math.max(
+            ...purchaseInvoiceNumbers
+        ) + 1
+    );
+
+}
+
+// ============================================================
+// PURCHASE STOCK - SAFE HTML ESCAPE
+// ============================================================
+
+function escapePurchasePrintHTML(value) {
+
+    const div =
+        document.createElement("div");
+
+    div.textContent =
+        value ?? "";
+
+    return div.innerHTML;
+
+}
+
+
+// ============================================================
+// PURCHASE STOCK - DYNAMIC COMPANY INFORMATION
+// ============================================================
+
+function buildPurchaseCompanyInfoHTML(company) {
+
+    let html = "";
+
+
+    // ========================================================
+    // COMPANY NAME
+    // ========================================================
+
+    if (company.companyName) {
+
+        html += `
+            <div class="company-name">
+                ${escapePurchasePrintHTML(company.companyName)}
+            </div>
+        `;
+
+    }
+
+
+    // ========================================================
+    // COMPANY ADDRESS
+    // ========================================================
+
+    const addressLines =
+        Array.isArray(company.addressLines)
+            ? company.addressLines
+            : [];
+
+
+    if (addressLines.length > 0) {
+
+        html += `<div class="company-address">`;
+
+
+        if (company.headOfficeLabel) {
+
+            html += `
+                ${escapePurchasePrintHTML(company.headOfficeLabel)}:
+                ${escapePurchasePrintHTML(addressLines[0])}
+            `;
+
+        } else {
+
+            html +=
+                escapePurchasePrintHTML(addressLines[0]);
+
+        }
+
+
+        addressLines.slice(1).forEach(
+            address => {
+
+                html += `
+                    <br>
+                    ${escapePurchasePrintHTML(address)}
+                `;
+
+            }
+        );
+
+
+        html += `</div>`;
+
+    }
+
+
+    // ========================================================
+    // COMPANY CONTACT INFORMATION
+    // ========================================================
+
+    const contacts = [];
+
+
+    if (company.telephoneNumbers?.length) {
+
+        contacts.push(
+            `${escapePurchasePrintHTML(company.telephoneLabel || "Tel #")} ${
+                company.telephoneNumbers
+                    .map(number => escapePurchasePrintHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+
+    if (company.mobileNumbers?.length) {
+
+        contacts.push(
+            `${escapePurchasePrintHTML(company.mobileLabel || "Mobile #")} ${
+                company.mobileNumbers
+                    .map(number => escapePurchasePrintHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+
+    if (company.email) {
+
+        contacts.push(
+            escapePurchasePrintHTML(company.email)
+        );
+
+    }
+
+
+    if (company.website) {
+
+        contacts.push(
+            escapePurchasePrintHTML(company.website)
+        );
+
+    }
+
+
+    if (contacts.length > 0) {
+
+        html += `
+            <div class="company-address">
+                ${contacts.join("<br>")}
+            </div>
+        `;
+
+    }
+
+
+    return html;
+
+}
+
+// ===========================================================
 // PURCHASE INVOICE PRINTING
 // ===========================================================
 
@@ -2189,7 +2922,7 @@ let invoiceWaitingForPrint = null;
 // PRINT PURCHASE A4 INVOICE
 // ===========================================================
 
-function printPurchaseRealInvoice(
+async function printPurchaseRealInvoice(
     invoice
 ) {
 
@@ -2210,6 +2943,40 @@ function printPurchaseRealInvoice(
         return;
 
     }
+
+    // ===================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// ===================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildPurchaseCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Purchase company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const invoiceDate =
@@ -2344,7 +3111,7 @@ function printPurchaseRealInvoice(
 <meta charset="UTF-8">
 
 <title>
-    Purchase Invoice ${invoice.id}
+    Purchase Invoice ${invoice.invoiceNo ?? invoice.id}
 </title>
 
 <style>
@@ -2521,34 +3288,13 @@ body {
 
     <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            &nbsp;&nbsp;
-
-            Mobile # 0345-9101300 / 0317-1234570
-
-            <br>
-
-            Peshawar Pakistan
-
-        </div>
-
-        <div class="invoice-title">
-            PURCHASE INVOICE
-        </div>
-
+    <div class="invoice-title">
+        PURCHASE INVOICE
     </div>
+
+</div>
 
 
     <table class="info-table">
@@ -2568,7 +3314,7 @@ body {
             </td>
 
             <td class="info-value">
-                ${invoice.id}
+                ${invoice.invoiceNo ?? invoice.id}
             </td>
 
         </tr>
@@ -2823,7 +3569,7 @@ window.onafterprint = function() {
 // PRINT PURCHASE THERMAL INVOICE
 // ===========================================================
 
-function printPurchaseThermalInvoice(
+async function printPurchaseThermalInvoice(
     invoice
 ) {
 
@@ -2844,6 +3590,53 @@ function printPurchaseThermalInvoice(
         return;
 
     }
+
+
+    // ===================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// ===================================================
+
+let company = null;
+
+let companyInfoHTML = "";
+
+let companyNameHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    company =
+        settings.company;
+
+    companyInfoHTML =
+        buildPurchaseCompanyInfoHTML(
+            company
+        );
+
+    companyNameHTML =
+        escapePurchasePrintHTML(
+            company.companyName || ""
+        );
+
+} catch (error) {
+
+    console.error(
+        "Purchase thermal company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const invoiceDate =
@@ -2971,7 +3764,7 @@ function printPurchaseThermalInvoice(
 <meta charset="UTF-8">
 
 <title>
-    Purchase Invoice ${invoice.id}
+    Purchase Invoice ${invoice.invoiceNo ?? invoice.id}
 </title>
 
 <style>
@@ -3173,33 +3966,15 @@ body {
 
     <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+     <div class="header">
 
-        <div class="company-address">
+    ${companyInfoHTML}
 
-            Head Office: New Ring Road Near Madni Colony
-
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            <br>
-
-            Mobile # 0345-9101300 / 0317-1234570
-
-        </div>
-
-
-        <div class="invoice-title">
-            PURCHASE INVOICE
-        </div>
-
+    <div class="invoice-title">
+        PURCHASE INVOICE
     </div>
 
+</div>
 
     <div class="info">
 
@@ -3210,7 +3985,7 @@ body {
             </span>
 
             <span>
-                ${invoice.id}
+                ${invoice.invoiceNo ?? invoice.id}
             </span>
 
         </div>
@@ -3360,7 +4135,11 @@ body {
         <div class="total-row">
 
             <span class="total-label">
-                Commission 20%
+                Commission ${
+                    Number(
+                        invoice.commission || 0
+                    )
+                }
             </span>
 
             <span class="total-value">
@@ -3470,7 +4249,7 @@ body {
             Thank You
         </div>
 
-        AJWA ICE CREAM
+        ${companyNameHTML}
 
         <br>
 
@@ -3686,6 +4465,18 @@ if (createInvoiceBtn) {
         "click",
         async () => {
 
+                        if (
+                !FROSTYOPS_ACCESS.hasPermission("invoices:create")
+            ) {
+
+                alert(
+                    "You do not have permission to create purchase invoices. Please contact your administrator."
+                );
+
+                return;
+
+            }
+
             if (
                 purchasedItems.length ===
                 0
@@ -3775,10 +4566,21 @@ if (createInvoiceBtn) {
             }
 
 
+            // =================================================
+            // GET NEXT PURCHASE INVOICE NUMBER
+            // =================================================
+
+            const invoiceNumber =
+                await getNextPurchaseInvoiceNumber();
+
+
             const invoice = {
 
                 id:
                     Date.now(),
+
+                invoiceNo:
+                    invoiceNumber,
 
                 type:
                     "supplier",
@@ -4250,6 +5052,13 @@ document
 document
     .getElementById(
         "dynamicCommission"
+    ).value =
+        entercomission * 100;
+
+
+document
+    .getElementById(
+        "dynamicCommission"
     )
     ?.addEventListener(
         "input",
@@ -4411,3 +5220,38 @@ document
 
         }
     );
+
+    // TEMPORARY PURCHASE COMPANY SETTINGS TEST
+
+(async function testPurchaseCompanyInfo() {
+
+    try {
+
+        const settings =
+            await getCompanySettingsForPrinting();
+
+        const html =
+            buildPurchaseCompanyInfoHTML(
+                settings.company
+            );
+
+        console.log(
+            "Purchase company information:",
+            html
+        );
+
+        console.log(
+            "Purchase company helper:",
+            html.includes("AJWA ICE CREAM")
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Purchase company helper test failed:",
+            error
+        );
+
+    }
+
+})();

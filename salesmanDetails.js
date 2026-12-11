@@ -140,6 +140,25 @@ document.addEventListener(
 
 async function initializeSalesmanDetails() {
 
+    const requiredPermissions = [
+        "salesmen:read",
+        "invoices:read"
+    ];
+
+    if (
+        !FROSTYOPS_ACCESS.hasAllPermissions(
+            requiredPermissions
+        )
+    ) {
+
+        FROSTYOPS_ACCESS.showAccessDenied(
+            "You do not have permission to view salesman details and invoice history. Please contact your administrator."
+        );
+
+        return;
+
+    }
+
     await loadSalesman();
 
 }
@@ -529,7 +548,7 @@ async function renderFromLocalInvoices() {
 
                     invoiceNo:
                         "INV-" +
-                        invoice.id,
+                        (invoice.invoiceNo ?? invoice.id),
 
                     date:
                         invoice.date,
@@ -591,6 +610,8 @@ async function renderFromLocalInvoices() {
             salesmanInvoices
         );
 
+
+        filterSummary();
 
         // =====================================================
         // UPDATE CURRENT SALESMAN BALANCE FROM LATEST INVOICE
@@ -933,17 +954,39 @@ function renderLocalStats(
 // ISSUE STOCK BUTTON
 // =========================================================
 
-document
-    .querySelector(".btn-issue")
-    ?.addEventListener(
+// =========================================================
+// ISSUE STOCK BUTTON
+// =========================================================
+
+const issueStockButton =
+    document.querySelector(".btn-issue");
+
+if (issueStockButton) {
+
+    issueStockButton.hidden =
+        !FROSTYOPS_ACCESS.hasPermission("invoices:create");
+
+    issueStockButton.addEventListener(
         "click",
         () => {
+
+            if (
+                !FROSTYOPS_ACCESS.hasPermission("invoices:create")
+            ) {
+                alert(
+                    "You do not have permission to issue stock."
+                );
+
+                return;
+            }
 
             window.location.href =
                 `issueStocks.html?salesman=${salesmanId}`;
 
         }
     );
+
+}
 
 
 // =========================================================
@@ -1151,7 +1194,7 @@ function renderInvoice(
 
         invoiceNumberElement.textContent =
             "Invoice No: " +
-            invoice.id;
+            (invoice.invoiceNo ?? invoice.id);
 
     }
 
@@ -1368,6 +1411,16 @@ function openInvoiceEditPopup(
     invoice
 ) {
 
+        if (
+        !FROSTYOPS_ACCESS.hasPermission("invoices:update")
+    ) {
+        alert(
+            "You do not have permission to edit invoices."
+        );
+
+        return;
+    }
+
     editingInvoice =
         structuredClone(
             invoice
@@ -1394,7 +1447,7 @@ function openInvoiceEditPopup(
                     Invoice:
                 </strong>
 
-                ${invoice.id}
+                ${invoice.invoiceNo ?? invoice.id}
 
             </div>
 
@@ -2027,21 +2080,15 @@ document
                 // ONLY LATEST EDITABLE
                 // =================================================
 
-                if (
-                    latestInvoice &&
-                    Number(
-                        invoice.id
-                    ) ===
-                    Number(
-                        latestInvoice.id
-                    )
-                ) {
+               if (
+    latestInvoice &&
+    Number(invoice.id) === Number(latestInvoice.id) &&
+    FROSTYOPS_ACCESS.hasPermission("invoices:update")
+) {
 
-                    openInvoiceEditPopup(
-                        invoice
-                    );
+    openInvoiceEditPopup(invoice);
 
-                }
+}
 
             }
             catch (error) {
@@ -2061,12 +2108,139 @@ document
         }
     );
 
+// =========================================================
+// SALESMAN DETAILS - SAFE PRINT HTML
+// =========================================================
+
+function escapeSalesmanPrintHTML(value) {
+
+    const div = document.createElement("div");
+
+    div.textContent = value ?? "";
+
+    return div.innerHTML;
+
+}
+
+
+// =========================================================
+// SALESMAN DETAILS - COMPANY INFORMATION
+// =========================================================
+
+function buildSalesmanCompanyInfoHTML(company) {
+
+    let html = "";
+
+
+    // Company name
+
+    if (company.companyName) {
+
+        html += `
+            <div class="company-name">
+                ${escapeSalesmanPrintHTML(company.companyName)}
+            </div>
+        `;
+
+    }
+
+
+    // Address
+
+    const addressLines =
+        Array.isArray(company.addressLines)
+            ? company.addressLines
+            : [];
+
+
+    if (addressLines.length > 0) {
+
+        html += `<div class="company-address">`;
+
+        if (company.headOfficeLabel) {
+
+            html += `
+                ${escapeSalesmanPrintHTML(company.headOfficeLabel)}:
+                ${escapeSalesmanPrintHTML(addressLines[0])}
+            `;
+
+        } else {
+
+            html +=
+                escapeSalesmanPrintHTML(addressLines[0]);
+
+        }
+
+        addressLines.slice(1).forEach(address => {
+
+            html += `
+                <br>
+                ${escapeSalesmanPrintHTML(address)}
+            `;
+
+        });
+
+        html += `</div>`;
+
+    }
+
+
+    // Telephone and mobile
+
+    const contacts = [];
+
+    if (company.telephoneNumbers?.length) {
+
+        contacts.push(
+            `${escapeSalesmanPrintHTML(company.telephoneLabel || "Tel #")} ${
+                company.telephoneNumbers
+                    .map(number => escapeSalesmanPrintHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+    if (company.mobileNumbers?.length) {
+
+        contacts.push(
+            `${escapeSalesmanPrintHTML(company.mobileLabel || "Mobile #")} ${
+                company.mobileNumbers
+                    .map(number => escapeSalesmanPrintHTML(number))
+                    .join(" / ")
+            }`
+        );
+
+    }
+
+    if (company.email) {
+        contacts.push(escapeSalesmanPrintHTML(company.email));
+    }
+
+    if (company.website) {
+        contacts.push(escapeSalesmanPrintHTML(company.website));
+    }
+
+    if (contacts.length > 0) {
+
+        html += `
+            <div class="company-address">
+                ${contacts.join("<br>")}
+            </div>
+        `;
+
+    }
+
+    return html;
+
+}
+
 
 // =========================================================
 // PRINT REAL INVOICE
 // =========================================================
 
-function printRealInvoice(
+async function printRealInvoice(
     invoice
 ) {
 
@@ -2087,6 +2261,41 @@ function printRealInvoice(
         return;
 
     }
+
+
+    // ===================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// ===================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildSalesmanCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Salesman invoice company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const invoiceDate =
@@ -2239,7 +2448,7 @@ function printRealInvoice(
 <meta charset="UTF-8">
 
 <title>
-    Invoice ${invoice.id}
+    Invoice ${invoice.invoiceNo ?? invoice.id}
 </title>
 
 <style>
@@ -2418,33 +2627,13 @@ body {
 
     <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            &nbsp;&nbsp;
-
-            Mobile # 0345-9101300 / 0317-1234570
-
-            <br>
-
-            Peshawar Pakistan
-
-        </div>
-
-        <div class="invoice-title">
-            INVOICE
-        </div>
-
+    <div class="invoice-title">
+        INVOICE
     </div>
+
+</div>
 
 
     <table class="info-table">
@@ -2464,7 +2653,7 @@ body {
             </td>
 
             <td class="info-value">
-                ${invoice.id}
+                ${invoice.invoiceNo ?? invoice.id}
             </td>
 
         </tr>
@@ -2792,7 +2981,7 @@ document
 // PRINT THERMAL INVOICE
 // =========================================================
 
-function printThermalInvoice(
+async function printThermalInvoice(
     invoice
 ) {
 
@@ -2813,6 +3002,40 @@ function printThermalInvoice(
         return;
 
     }
+
+    // ===================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// ===================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildSalesmanCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Salesman thermal company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const invoiceDate =
@@ -2957,7 +3180,7 @@ function printThermalInvoice(
 <meta charset="UTF-8">
 
 <title>
-    Thermal Invoice ${invoice.id}
+    Thermal Invoice ${invoice.invoiceNo ?? invoice.id}
 </title>
 
 <style>
@@ -3257,32 +3480,15 @@ body {
 
 <div class="receipt">
 
-    <div class="header">
+   <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            <br>
-
-            Mobile # 0345-9101300 / 0317-1234570
-
-        </div>
-
-        <div class="invoice-title">
-            SALES INVOICE
-        </div>
-
+    <div class="invoice-title">
+        SALES INVOICE
     </div>
+
+</div>
 
 
     <div class="info">
@@ -3294,7 +3500,7 @@ body {
             </span>
 
             <span>
-                ${invoice.id}
+                ${invoice.invoiceNo ?? invoice.id}
             </span>
 
         </div>
@@ -3602,7 +3808,7 @@ window.onafterprint = function() {
 // PRINT SUMMARY
 // =========================================================
 
-function printSalesmanSummary() {
+async function printSalesmanSummary() {
 
     if (!currentSalesman) {
 
@@ -3646,6 +3852,41 @@ function printSalesmanSummary() {
         return;
 
     }
+
+
+    // =====================================================
+// LOAD DYNAMIC COMPANY INFORMATION
+// =====================================================
+
+let companyInfoHTML = "";
+
+try {
+
+    const settings =
+        await getCompanySettingsForPrinting();
+
+    companyInfoHTML =
+        buildSalesmanCompanyInfoHTML(
+            settings.company
+        );
+
+} catch (error) {
+
+    console.error(
+        "Salesman statement company settings error:",
+        error
+    );
+
+    printWindow.close();
+
+    alert(
+        error.message ||
+        "Unable to load company information."
+    );
+
+    return;
+
+}
 
 
     const salesmanName =
@@ -4214,40 +4455,19 @@ th {
 <div class="statement">
 
 
-    <div class="header">
+   <div class="header">
 
-        <div class="company-name">
-            AJWA ICE CREAM
-        </div>
+    ${companyInfoHTML}
 
-        <div class="company-address">
-
-            Head Office: New Ring Road Near Madni Colony
-            Back side Zantara Town Peshawar
-
-            <br>
-
-            Tel # 091-2601784
-
-            &nbsp;&nbsp;
-
-            Mobile # 0345-9101300 / 0317-1234570
-
-            <br>
-
-            Peshawar Pakistan
-
-        </div>
-
-        <div class="statement-title">
-            SALESMAN STATEMENT / HISTORY
-        </div>
-
-        <div class="salesman-name">
-            ${salesmanName}
-        </div>
-
+    <div class="statement-title">
+        SALESMAN STATEMENT / HISTORY
     </div>
+
+    <div class="salesman-name">
+        ${salesmanName}
+    </div>
+
+</div>
 
 
     <div class="info">
@@ -4387,7 +4607,6 @@ th {
 
             ${rows}
 
-
             <tr class="total-row">
 
                 <td colspan="4" class="number">
@@ -4522,192 +4741,229 @@ document
 // =========================================================
 // SUMMARY SEARCH
 // =========================================================
+document.getElementById("summaryDateFilter")?.addEventListener("change", () => {
+    const customRange = document.getElementById("customDateRange");
 
-document
-    .getElementById(
-        "summaryDateSearch"
-    )
-    ?.addEventListener(
-        "change",
-        filterSummary
-    );
+    if (customRange) {
+        customRange.style.display =
+            document.getElementById("summaryDateFilter")?.value === "custom"
+                ? "flex"
+                : "none";
+    }
 
+    filterSummary();
+});
 
-document
-    .getElementById(
-        "summaryInvoiceSearch"
-    )
-    ?.addEventListener(
-        "input",
-        filterSummary
-    );
+document.getElementById("summaryStartDate")?.addEventListener("change", filterSummary);
 
+document.getElementById("summaryEndDate")?.addEventListener("change", filterSummary);
+
+document.getElementById("summaryInvoiceSearch")?.addEventListener("input", filterSummary);
 
 // =========================================================
 // FILTER SUMMARY
 // =========================================================
 
+function getStartOfWeek(date) {
+    const result = new Date(date);
+    const day = result.getDay();
+
+    const diff = day === 0 ? -6 : 1 - day;
+
+    result.setHours(0, 0, 0, 0);
+    result.setDate(result.getDate() + diff);
+
+    return result;
+}
+
+function getStartOfMonth(date) {
+    const result = new Date(date);
+
+    result.setDate(1);
+    result.setHours(0, 0, 0, 0);
+
+    return result;
+}
+
+function getDateRange() {
+    const filterValue =
+        document.getElementById("summaryDateFilter")?.value || "today";
+
+    const now = new Date();
+
+    now.setHours(23, 59, 59, 999);
+
+    if (filterValue === "today") {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+
+        return {
+            start,
+            end: now
+        };
+    }
+
+    if (filterValue === "week") {
+        return {
+            start: getStartOfWeek(new Date()),
+            end: now
+        };
+    }
+
+    if (filterValue === "month") {
+        return {
+            start: getStartOfMonth(new Date()),
+            end: now
+        };
+    }
+
+    if (filterValue === "custom") {
+        const startValue =
+            document.getElementById("summaryStartDate")?.value || "";
+
+        const endValue =
+            document.getElementById("summaryEndDate")?.value || "";
+
+        let start = null;
+        let end = null;
+
+        if (startValue) {
+            start = new Date(`${startValue}T00:00:00`);
+        }
+
+        if (endValue) {
+            end = new Date(`${endValue}T23:59:59.999`);
+        }
+
+        return {
+            start,
+            end
+        };
+    }
+
+    return {
+        start: null,
+        end: null
+    };
+}
+
+function getDateFilteredSummary() {
+    const { start, end } = getDateRange();
+
+    return currentSummary.filter(invoice => {
+        const invoiceDate = new Date(invoice.date);
+
+        if (Number.isNaN(invoiceDate.getTime())) {
+            return false;
+        }
+
+        if (start && invoiceDate < start) {
+            return false;
+        }
+
+        if (end && invoiceDate > end) {
+            return false;
+        }
+
+        return true;
+    });
+}
+
+function updateStatsFromDateRange(summary) {
+    const totalInvoices = summary.length;
+
+    const totalPayments = summary.reduce(
+        (sum, invoice) => sum + Number(invoice.cash || 0),
+        0
+    );
+
+    const totalIssued = summary.reduce(
+        (sum, invoice) => sum + Number(invoice.totalQuantity || 0),
+        0
+    );
+
+    const latestInvoice = [...summary].sort(
+        (a, b) => new Date(b.date) - new Date(a.date)
+    )[0];
+
+    const todayIssuedElement = document.getElementById("detTodayIssued");
+
+    const statElements = document.querySelectorAll(".stat-num");
+
+
+
+    if (todayIssuedElement) {
+        todayIssuedElement.textContent =
+            totalIssued.toLocaleString("en-PK");
+    }
+
+    if (statElements[2]) {
+        statElements[2].textContent =
+            totalInvoices.toLocaleString("en-PK");
+    }
+
+    if (statElements[3]) {
+        statElements[3].textContent =
+            totalPayments.toLocaleString("en-PK");
+    }
+}
+
 function filterSummary() {
+    const dateFiltered = getDateFilteredSummary();
 
-    const dateValue =
-        document.getElementById(
-            "summaryDateSearch"
-        )?.value || "";
-
+    updateStatsFromDateRange(dateFiltered);
 
     const invoiceValue =
         (
-            document.getElementById(
-                "summaryInvoiceSearch"
-            )?.value || ""
+            document.getElementById("summaryInvoiceSearch")?.value || ""
         )
-        .trim()
-        .toLowerCase();
+            .trim()
+            .toLowerCase();
 
+    const tableFiltered = invoiceValue
+        ? dateFiltered.filter(invoice =>
+              String(invoice.invoiceNo)
+                  .toLowerCase()
+                  .includes(invoiceValue)
+          )
+        : dateFiltered;
 
-    const filtered =
-        currentSummary.filter(
-            invoice => {
-
-                // =============================================
-                // DATE
-                // =============================================
-
-                let dateMatch =
-                    true;
-
-
-                if (
-                    dateValue
-                ) {
-
-                    const invoiceDate =
-                        new Date(
-                            invoice.date
-                        );
-
-
-                    const year =
-                        invoiceDate.getFullYear();
-
-
-                    const month =
-                        String(
-                            invoiceDate.getMonth() + 1
-                        )
-                        .padStart(
-                            2,
-                            "0"
-                        );
-
-
-                    const day =
-                        String(
-                            invoiceDate.getDate()
-                        )
-                        .padStart(
-                            2,
-                            "0"
-                        );
-
-
-                    const formattedDate =
-                        `${year}-${month}-${day}`;
-
-
-                    dateMatch =
-                        formattedDate ===
-                        dateValue;
-
-                }
-
-
-                // =============================================
-                // INVOICE
-                // =============================================
-
-                let invoiceMatch =
-                    true;
-
-
-                if (
-                    invoiceValue
-                ) {
-
-                    invoiceMatch =
-                        String(
-                            invoice.invoiceNo
-                        )
-                        .toLowerCase()
-                        .includes(
-                            invoiceValue
-                        );
-
-                }
-
-
-                return (
-                    dateMatch &&
-                    invoiceMatch
-                );
-
-            }
-        );
-
-
-    renderFilteredSummary(
-        filtered
-    );
-
+    renderFilteredSummary(tableFiltered);
 }
-
 
 // =========================================================
 // CLEAR SUMMARY SEARCH
 // =========================================================
 
-document
-    .getElementById(
-        "clearSummarySearch"
-    )
-    ?.addEventListener(
-        "click",
-        () => {
+document.getElementById("clearSummarySearch")?.addEventListener("click", () => {
+    const dateFilter = document.getElementById("summaryDateFilter");
+    const startInput = document.getElementById("summaryStartDate");
+    const endInput = document.getElementById("summaryEndDate");
+    const invoiceInput = document.getElementById("summaryInvoiceSearch");
+    const customRange = document.getElementById("customDateRange");
 
-            const dateInput =
-                document.getElementById(
-                    "summaryDateSearch"
-                );
+    if (dateFilter) {
+        dateFilter.value = "today";
+    }
 
+    if (startInput) {
+        startInput.value = "";
+    }
 
-            const invoiceInput =
-                document.getElementById(
-                    "summaryInvoiceSearch"
-                );
+    if (endInput) {
+        endInput.value = "";
+    }
 
+    if (invoiceInput) {
+        invoiceInput.value = "";
+    }
 
-            if (dateInput) {
+    if (customRange) {
+        customRange.style.display = "none";
+    }
 
-                dateInput.value =
-                    "";
-
-            }
-
-
-            if (invoiceInput) {
-
-                invoiceInput.value =
-                    "";
-
-            }
-
-
-            renderFilteredSummary(
-                currentSummary
-            );
-
-        }
-    );
+    filterSummary();
+});
 
 
 // =========================================================
@@ -5110,6 +5366,16 @@ document
     ?.addEventListener(
         "click",
         async () => {
+
+                        if (
+                !FROSTYOPS_ACCESS.hasPermission("invoices:update")
+            ) {
+                alert(
+                    "You do not have permission to update invoices."
+                );
+
+                return;
+            }
 
             if (!editingInvoice) {
 
