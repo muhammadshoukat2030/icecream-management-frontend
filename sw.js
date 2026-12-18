@@ -1,4 +1,4 @@
-const CACHE_NAME = "frostyops-v21";
+const CACHE_NAME = "frostyops-v27";
 
 const APP_FILES = [
 "/",
@@ -42,6 +42,9 @@ const APP_FILES = [
 "/issueStocks.html",
 "/stockInventory.html",
 "/settings.html",
+"/backup.css",
+"/backup.js",
+"/folder-backup.js",
 
 "/salesman-details.html",
 "/suppliers-details.html",
@@ -371,6 +374,9 @@ event => {
         new URL(
             request.url
         );
+
+    // Private archive responses and generation checks must always use the network.
+    if (/^\/backups(?:\/|$)/.test(url.pathname)) return;
 
 
     // ========================================================

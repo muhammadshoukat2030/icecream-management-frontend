@@ -493,7 +493,8 @@ async function saveManyToOfflineDB(
 // ============================================================
 
 async function getAllFromOfflineDB(
-    storeName
+    storeName,
+    { includeHeld = false } = {}
 ) {
 
     const db =
@@ -523,8 +524,13 @@ async function getAllFromOfflineDB(
             request.onsuccess =
                 function () {
 
+                    const records = request.result || [];
+                    // Held changes stay available to the admin. The dashboard
+                    // must not treat them as pending and skip expense refresh.
                     resolve(
-                        request.result || []
+                        storeName === STORES.SYNC_QUEUE && !includeHeld
+                            ? records.filter(item => item.status !== 'restore_review')
+                            : records
                     );
 
                 };
@@ -839,6 +845,71 @@ function getOfflineUserContext() {
 // SYNC QUEUE
 // ============================================================
 
+// An archive restores a previous business state. Never send pending operations
+// from the old state into it, including after another device reconnects.
+const FROSTY_REVISION_KEY = 'frostyops.restoreGeneration';
+function localRestoreGeneration() {
+    try { return localStorage.getItem(FROSTY_REVISION_KEY) || 'initial'; }
+    catch { return 'initial'; }
+}
+
+async function applyRestoreGeneration(generation) {
+    if (!generation || generation === 'initial' || generation === localRestoreGeneration()) return false;
+    const db = await openOfflineDB();
+    try {
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(Array.from(db.objectStoreNames), 'readwrite');
+            tx.oncomplete = resolve;
+            tx.onabort = () => reject(tx.error || new Error('Refresh failed.'));
+            const meta = tx.objectStore(STORES.SYNC_META);
+            const read = meta.get('restoreGeneration');
+            read.onsuccess = () => {
+                if (read.result?.value === generation) return;
+                for (const name of Object.values(STORES)) {
+                    if (name !== STORES.SYNC_QUEUE && db.objectStoreNames.contains(name)) {
+                        tx.objectStore(name).clear();
+                    }
+                }
+                const cursor = tx.objectStore(STORES.SYNC_QUEUE).openCursor();
+                cursor.onsuccess = () => {
+                    const entry = cursor.result;
+                    if (!entry) return;
+                    const value = entry.value;
+                    if (value.status === 'pending' && value.restoreGeneration !== generation) {
+                        entry.update({ ...value, status: 'restore_review',
+                            lastError: 'Database restored. Check this change against the recovered records.' });
+                    }
+                    entry.continue();
+                };
+                meta.put({ key: 'restoreGeneration', value: generation });
+            };
+        });
+        localStorage.setItem(FROSTY_REVISION_KEY, generation);
+        return true;
+    } finally { db.close(); }
+}
+
+async function checkRestoreGeneration() {
+    if (!navigator.onLine || !getOfflineUserContext() || !window.APP_CONFIG?.API) return;
+    try {
+        const result = await fetch(window.APP_CONFIG.API + '/backups/generation',
+            { credentials: 'include', cache: 'no-store' });
+        if (!result.ok) return;
+        const state = await result.json();
+        if (state.enabled && await applyRestoreGeneration(state.generation)) {
+            window.location.reload();
+        }
+    } catch (error) {
+        // A network outage must never wipe a cache or interrupt offline work.
+        console.warn('Restore status unavailable.', error.message);
+    }
+}
+window.addEventListener('storage', event => {
+    if (event.key === FROSTY_REVISION_KEY && event.newValue) window.location.reload();
+});
+window.addEventListener('online', checkRestoreGeneration);
+window.addEventListener('DOMContentLoaded', checkRestoreGeneration, { once: true });
+
 async function addToSyncQueue(operation) {
 
     const user = getOfflineUserContext();
@@ -857,6 +928,7 @@ async function addToSyncQueue(operation) {
 
         // Identify the account that created this operation.
         createdByUserId: user.userId,
+        restoreGeneration: localRestoreGeneration(),
 
         status: "pending",
 
@@ -1899,6 +1971,11 @@ async function processSyncQueue() {
                 }
 
 
+                requestOptions.headers = {
+                    ...requestOptions.headers,
+                    'X-Frosty-Generation': operation.restoreGeneration || 'initial'
+                };
+
                 const response =
                     await fetch(
                         `${window.APP_CONFIG.API}${operation.endpoint}`,
@@ -1979,6 +2056,14 @@ async function processSyncQueue() {
 // PERMISSION DENIED
 // Keep operation for review; do not retry automatically.
 // =================================================
+
+if (response.status === 412 && responseData?.generation) {
+    await updateSyncQueueItem(operation.queueId, {
+        status: 'restore_review', lastError: responseData.message
+    });
+    if (await applyRestoreGeneration(responseData.generation)) window.location.reload();
+    break;
+}
 
 if (response.status === 403) {
 
@@ -2243,3 +2328,15 @@ window.addEventListener(
 
     }
 );
+// Only an admin who opted into a schedule on this device needs the timer.
+// Settings loads the same script directly for folder selection and restore.
+(() => {
+    try {
+        const owner = getOfflineUserContext();
+        if (document.getElementById('backupCard') || owner?.role !== 'admin' ||
+            !localStorage.getItem('frosty-folder:' + window.APP_CONFIG.API + ':' + owner.userId)) return;
+        const timer = document.createElement('script');
+        timer.src = 'folder-backup.js';
+        document.head.append(timer);
+    } catch { /* Backup preferences never block the offline app. */ }
+})();

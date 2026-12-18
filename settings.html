@@ -289,6 +289,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="backup.css">
 </head>
 
 <body>
@@ -656,6 +657,145 @@
 
     </div>
 
+    <section class="card" id="backupCard" hidden aria-labelledby="bkHeading">
+        <div class="card-header">
+            <h2 id="bkHeading">Backup &amp; Restore</h2>
+            <button type="button" class="edit-btn" id="bkToggle" aria-expanded="false" aria-controls="bkPanel">Manage backups</button>
+        </div>
+        <p id="bkSummary">Back up this company’s records and recover a saved copy.</p>
+        <div id="bkPanel" hidden>
+            <div class="bk-line">
+                <span id="bkLocation"></span>
+                <button type="button" id="bkRefresh" class="edit-btn">Refresh</button>
+            </div>
+            <p id="bkMessage" role="status" aria-live="polite"></p>
+            <div id="bkDestinations" class="bk-row" hidden aria-label="Backup destination">
+                <button type="button" id="bkDevice" class="btn btn-cancel">This computer</button>
+                <button type="button" id="bkRemote" class="btn btn-cancel">Server storage</button>
+            </div>
+            <div id="bkControls" hidden>
+                <div id="bkFolder" class="bk-box" hidden>
+                    <h3 id="bkFolderName">Choose where to save backups</h3>
+                    <p id="bkFolderHint"></p>
+                    <div class="bk-row">
+                        <button type="button" id="bkChoose" class="btn btn-save">Choose backup folder</button>
+                        <button type="button" id="bkAllow" class="btn btn-save" hidden>Allow folder access</button>
+                        <button type="button" id="bkForget" class="edit-btn" hidden>Forget folder</button>
+                    </div>
+                </div>
+                <h3>Manual backup</h3>
+                <p id="bkPending"></p>
+                <div id="bkReview" hidden>
+                    <p>These changes were held after a restore. Compare them with your records before re-entering anything.</p>
+                    <ul id="bkHeld"></ul>
+                </div>
+                <div class="bk-row">
+                    <button type="button" id="bkNow" class="btn btn-save">Back up now</button>
+                    <button type="button" id="bkSync" class="btn btn-cancel" hidden>Sync my changes</button>
+                    <button type="button" id="bkImport" class="btn btn-cancel">Upload backup</button>
+                    <input type="file" id="bkFile" accept=".frosty,application/octet-stream" hidden>
+                </div>
+                <details class="bk-box">
+                    <summary id="bkSelected">All data selected</summary>
+                    <div class="bk-options" id="bkGroups"></div>
+                </details>
+                <div id="bkAuto">
+                <div class="bk-line bk-separator">
+                    <h3>Automatic backups</h3>
+                    <span class="bk-pill" id="bkState"></span>
+                </div>
+                <p id="bkNext"></p>
+                <p id="bkWarning" hidden></p>
+                <form id="bkSchedule">
+                    <div class="bk-grid">
+                        <label>Frequency
+                            <select id="bkFrequency">
+                                <option value="off">Off</option>
+                                <option value="hourly">Every hour</option>
+                                <option value="six">Every 6 hours</option>
+                                <option value="daily">Daily</option>
+                                <option value="weekly">Every Monday</option>
+                                <option value="monthly">First of the month</option>
+                            </select>
+                        </label>
+                        <label>Start time (PKT)
+                            <input type="time" id="bkTime" value="02:00" required>
+                        </label>
+                        <label>Keep scheduled copies
+                            <select id="bkDays">
+                                <option id="bkKeepAll" value="0" hidden>Keep all</option>
+                                <option value="7">7 days</option>
+                                <option value="14">14 days</option>
+                                <option value="30">30 days</option>
+                                <option value="60">60 days</option>
+                                <option value="90">90 days</option>
+                                <option value="180">180 days</option>
+                                <option value="365">365 days</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="bk-line">
+                        <p id="bkScheduleHint">Scheduled copies include all groups. Requires a server scheduler.</p>
+                        <button type="submit" class="btn btn-cancel">Save schedule</button>
+                    </div>
+                </form>
+                <button id="bkRetry" class="edit-btn" type="button" hidden>Retry overdue backup</button>
+                </div>
+                <h3 id="bkHistoryTitle" class="bk-separator">Backup history</h3>
+                <p id="bkHistoryHint">Times are shown in Pakistan Standard Time. Uploaded files show their upload time. Preview to see the original backup date.</p>
+                <div id="bkHistory"></div>
+                <div class="bk-line" id="bkPager" hidden>
+                    <button type="button" id="bkPrev" class="edit-btn">Newer</button>
+                    <span id="bkPage"></span>
+                    <button type="button" id="bkMore" class="edit-btn">Older</button>
+                </div>
+            </div>
+        </div>
+        <dialog id="bkDialog" aria-labelledby="bkPreviewHeading">
+            <form id="bkRestore">
+                <div class="bk-line">
+                    <h2 id="bkPreviewHeading">Review backup</h2>
+                    <button class="edit-btn" id="bkClose" type="button">Close</button>
+                </div>
+                <p id="bkDate"></p>
+                <table>
+                    <thead><tr><th>Records</th><th>Current</th><th>Backup</th></tr></thead>
+                    <tbody id="bkCounts"></tbody>
+                </table>
+                <p>Login accounts are protected. Recover accounts only into a new database using the emergency command.</p>
+                <div id="bkEditable">
+                    <h3>Choose groups to restore</h3>
+                    <div id="bkRestoreGroups" class="bk-options"></div>
+                    <label>Recovery method
+                        <select id="bkMode">
+                            <option value="missing">Recover missing records only</option>
+                            <option value="replace">Replace selected groups</option>
+                        </select>
+                    </label>
+                    <p id="bkRisk"></p>
+                    <p>Sync all devices and close other tabs first. A verified safety copy is required before changes are applied.</p>
+                    <div id="bkSafety" class="bk-box" hidden>
+                        <strong>Save the current data first</strong>
+                        <p id="bkSafetyHint"></p>
+                        <button type="button" class="btn btn-cancel" id="bkPrepare">Save safety copy</button>
+                        <button type="button" class="btn btn-cancel" id="bkCheckCopy" hidden>Verify downloaded copy</button>
+                        <input id="bkVerifyFile" type="file" accept=".frosty,application/octet-stream" hidden>
+                    </div>
+                    <div id="bkApproval">
+                    <label>Current admin password
+                        <input id="bkPassword" type="password" required autocomplete="current-password">
+                    </label>
+                    <label>Type RESTORE to confirm
+                        <input id="bkConfirm" type="text" required pattern="RESTORE" autocomplete="off">
+                    </label>
+                    <button type="submit" class="btn btn-save">Confirm restore</button>
+                    </div>
+                </div>
+                <p id="bkDialogMessage" role="alert"></p>
+            </form>
+        </dialog>
+    </section>
+
         <!-- =================================
          EMPLOYEE MANAGEMENT
     ================================== -->
@@ -897,6 +1037,8 @@
 
 <script src="config.js"></script>
 <script src="offline-db.js"></script>
+<script src="folder-backup.js"></script>
+<script src="backup.js"></script>
 
 <script>
 
@@ -2230,7 +2372,9 @@ passwordSaveBtn.addEventListener("click", async () => {
 // Load saved company information when Settings opens.
 loadCompanySettingsIntoPage();
 // Load the authenticated user's account information.
-loadAccountInformation();
+loadAccountInformation().then(() => {
+    window.FrostyBackups?.init(currentAccountUser);
+});
 </script>
 
 </body>

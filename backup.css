@@ -1,0 +1,61 @@
+/* Keep all styling inside the backup panel. */
+#backupCard [hidden], #backupCard[hidden] { display:none !important }
+#backupCard p, #backupCard span, #backupCard li { font-size:13px; line-height:1.55; color:#59616b }
+#backupCard h2 { font-size:18px }
+#backupCard h3 { font-size:16px; margin:0 0 8px }
+#backupCard button:disabled { opacity:.55; cursor:wait }
+#backupCard :focus-visible { outline:3px solid #538074; outline-offset:3px }
+#backupCard .bk-line, #backupCard .bk-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:14px 0 }
+#backupCard .bk-line { justify-content:space-between }
+#backupCard .bk-line h3 { margin:0 }
+#backupCard .bk-grid, #backupCard .bk-options { display:grid; gap:14px; grid-template-columns:repeat(3, minmax(0,1fr)); margin:16px 0 }
+#backupCard .bk-options { grid-template-columns:1fr 1fr }
+#backupCard .bk-grid label, #bkEditable>label, #bkApproval>label { display:block; font-size:13px; font-weight:600; margin:10px 0 }
+#backupCard select, #backupCard input:not([type=checkbox]) { font:inherit; width:100%; display:block; margin-top:7px; font-weight:400; font-size:14px; background:white; color:#222; border:1px solid #d8d8d8; border-radius:6px; min-height:40px; padding:8px }
+#backupCard .bk-options label { display:flex; align-items:flex-start; gap:9px; font-size:14px; line-height:1.5; cursor:pointer }
+#backupCard .bk-options input { margin-top:3px; flex-shrink:0; width:16px; height:16px; accent-color:#222 }
+#backupCard .bk-box, #bkReview { padding:12px 15px; border:1px solid #e1e4e8; border-radius:7px; background:#fafbfc }
+#backupCard summary { cursor:pointer; font-weight:600; font-size:14px }
+#backupCard .bk-separator { padding-top:21px; margin-top:22px; border-top:1px solid #e8e8e8 }
+#backupCard .bk-pill { border-radius:12px; color:#235e4e; background:#e6f5ed; padding:2px 10px; font-weight:600 }
+#backupCard .bk-history { padding:12px 0; margin:0; border-bottom:1px solid #eee; font-size:14px }
+#backupCard .bk-history .bk-row { margin:0; gap:15px }
+#backupCard .bk-history span { display:block; margin-top:3px }
+#backupCard .bk-history strong { font-size:14px; line-height:1.6 }
+#backupCard #bkRisk, #backupCard #bkWarning, #backupCard #bkDialogMessage:not(:empty),
+#backupCard #bkMessage:not(:empty) { padding:10px 12px; margin:14px 0; border-radius:6px; color:#75400e; background:#fff4de; overflow-wrap:anywhere }
+#backupCard #bkMessage:not(:empty)[data-tone=success] { color:#15583f; background:#e9f6ee }
+#backupCard #bkMessage:not(:empty)[data-tone=error], #backupCard #bkRisk[data-replace=true] { color:#8e2922; background:#fff0ed }
+#bkReview { margin-top:10px }
+#bkHeld { list-style-position:inside; overflow-wrap:anywhere; max-height:160px; overflow:auto }
+#bkHeld pre { white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 monospace; padding:6px }
+#bkDialog { width:min(540px,94vw); max-height:90dvh; margin:auto; border:1px solid #eee; border-radius:12px; padding:10px 24px 24px; color:#222; overscroll-behavior:contain }
+#bkDialog::backdrop { background:rgb(18 24 27 / .48) }
+#bkDialog h3 { margin-top:16px }
+#bkDialog table { width:100%; margin:12px 0; border-collapse:collapse; font-size:13px }
+#bkDialog th, #bkDialog td { padding:6px 4px; border-bottom:1px solid #eee; text-align:right }
+#bkDialog tr>:first-child { text-align:left }
+#bkDialog th { background:#f5f6f8 }
+#bkDialog button[type=submit] { background:#94281d; width:100%; margin-top:10px }
+@media (max-width:650px) {
+  #backupCard .card-header { gap:10px; flex-wrap:wrap }
+  #backupCard .bk-grid, #backupCard .bk-options { grid-template-columns:1fr; gap:7px }
+  #backupCard .bk-grid label { margin:4px 0 }
+  #backupCard .bk-row .btn { flex:1; min-width:125px; padding:11px 7px }
+  #bkDialog { padding:8px 15px 18px }
+}
+
+#bkDestinations button[aria-pressed=true] { color:white; background:#222 }
+#bkFolder { margin:8px 0 22px; overflow-wrap:anywhere }
+#bkFolder .bk-row { margin-bottom:2px }
+#bkFolderName { color:#202b31 }
+#bkSafety { margin:16px 0 }
+#bkSafety p { margin:8px 0; overflow-wrap:anywhere }
+#bkSafety button { margin:4px 5px 4px 0 }
+#bkScheduleHint { max-width:510px }
+#bkAuto #bkNext, #bkHistoryHint, #bkSummary { overflow-wrap:anywhere }
+#bkHistory .bk-history>div { max-width:100%; overflow-wrap:anywhere }
+#bkAuto #bkState[data-late=true] { background:#fff0de; color:#85420e }
+#bkAuto #bkState[data-off=true] { background:#eef0f3; color:#505860 }
+#backupCard [aria-pressed=true]:hover { background:#181818 }
+#bkFolder .bk-row:empty { display:none }
