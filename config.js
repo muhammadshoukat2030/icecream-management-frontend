@@ -1,7 +1,12 @@
 // ===========================================================
 // Global App Configuration
 // ===========================================================
-
+const dotenv=require('dotenv')
+const path=require('path')
+dotenv.config({
+    path:path.join(__dirname, '.env')
+})
+console.log(process.env.backendURL);
 window.APP_CONFIG = {
 
     API: "icecream-management-backend-seven.vercel.app"
