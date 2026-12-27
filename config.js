@@ -4,7 +4,7 @@
 
 window.APP_CONFIG = {
 
-    API: ""
+    API: "https://icecream-management-backend.vercel.app"
 
 
 };
