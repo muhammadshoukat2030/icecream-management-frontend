@@ -1,4 +1,4 @@
-const CACHE_NAME = "frostyops-v27";
+const CACHE_NAME = "frostyops-v28";
 
 const APP_FILES = [
 "/",
@@ -122,13 +122,14 @@ const APP_FILES = [
 
 "/salesmanDetails.js",
 "/suppliers-details.js",
-"/salesman-details.css",
+"/Salesmen-details.css",
 "/suppliers-details.css",
 
 // PRODUCT DETAILS
 
 "/product-details.html",
 "/product-details.js",
+"/product-details.css",
 
 // ============================================================
 // EXPENSES
@@ -374,6 +375,9 @@ event => {
         new URL(
             request.url
         );
+
+    // Never cache API data or private sessions with the static app files.
+    if (/^\/api(?:\/|$)/i.test(url.pathname)) return;
 
     // Private archive responses and generation checks must always use the network.
     if (/^\/backups(?:\/|$)/.test(url.pathname)) return;

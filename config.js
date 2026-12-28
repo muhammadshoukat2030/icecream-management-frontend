@@ -2,13 +2,19 @@
 // Global App Configuration
 // ===========================================================
 
-window.APP_CONFIG = {
-
-    API: "https://icecream-management-backend-seven.vercel.app"
-
-
-
-};
+// Local pages use the API served by START-HERE.cmd. Keep the hosted
+// backend for the deployed frontend. Never post a file:// login to it.
+window.APP_CONFIG = (() => {
+    const { protocol, hostname } = window.location;
+    const file = protocol === "file:";
+    const local = file || hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+    const host = hostname === "localhost" ? "localhost" : "127.0.0.1";
+    return {
+        API: local ? `http://${host}:5000/api` : "https://icecream-management-backend-seven.vercel.app",
+        local,
+        file
+    };
+})();
 
 
 // ===========================================================

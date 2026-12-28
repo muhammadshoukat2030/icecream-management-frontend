@@ -203,11 +203,31 @@
     }
 
 
-const API =    window.APP_CONFIG.API;;
+const { API, local, file } = window.APP_CONFIG;
+
+if (file) {
+    showMessage("Run START-HERE.cmd in the project folder, then ", "error");
+    const link = document.createElement("a");
+    link.href = "http://127.0.0.1:5000/login.html";
+    link.textContent = "open the local login page.";
+    message.append(link);
+    loginButton.disabled = true;
+}
+
+async function readReply(response) {
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+        const error = new Error("Unexpected server response");
+        error.userMessage = `Server returned HTTP ${response.status}. ` +
+            (local ? "Check that START-HERE.cmd is running on port 5000." : "Check the backend deployment.");
+        throw error;
+    }
+    return response.json();
+}
 
 loginForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
+    if (file || loginButton.disabled) return;
 
     const email = document
         .getElementById("email")
@@ -252,7 +272,7 @@ loginForm.addEventListener("submit", async function(event) {
             }
         );
 
-        const data = await response.json();
+        const data = await readReply(response);
 
         if (!response.ok) {
 
@@ -274,7 +294,7 @@ const response2 = await fetch(
     }
 );
 
-const user = await response2.json();
+const user = await readReply(response2);
 
 
 // ----------------------------------------
@@ -338,7 +358,9 @@ setTimeout(() => {
         console.error(error);
 
         showMessage(
-            "Unable to connect to the server.",
+            error.userMessage || (local
+                ? "Cannot reach the local server. Run START-HERE.cmd, keep its window open and use http://127.0.0.1:5000/login.html."
+                : "Unable to connect to the server."),
             "error"
         );
 
